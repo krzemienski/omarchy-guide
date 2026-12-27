@@ -9,7 +9,7 @@ runtime_undo() { runtime_has "$1" || return 0; marked "runtime $1" || return 0; 
 python_has() { uv python find --managed-python --no-python-downloads "$1" >/dev/null 2>&1; }
 python_do() { uv python install -q --no-bin "$1" && mark "python $1"; }
 python_undo() {
-  [[ $1 != 3.12 || ! -e $HOME/$venv ]] || { note "Python 3.12 stays, because ~/$venv uses it"; return 0; }
+  [[ $1 != 3.12 || ! -e $HOME/$venv ]] || { leave "~/$venv uses Python 3.12"; return 0; }
   python_has "$1" || return 0; marked "python $1" || return 0; uv python uninstall -q "$1" && unmark "python $1"
 }
 
@@ -26,7 +26,10 @@ uvtool_do() { local name=$1; shift; (($#)) || set -- "$name"; uv tool install -q
 uvtool_undo() { [[ -d $(uv tool dir)/$1 ]] || return 0; marked "uvtool $1" || return 0; uv tool uninstall -q "$1" && unmark "uvtool $1"; }
 
 npm_there() { npm ls -g --prefix "$HOME/.local" --depth 0 "${1%@[0-9]*}" >/dev/null 2>&1; }
-npm_has() { npm ls -g --prefix "$HOME/.local" --depth 0 "$1" >/dev/null 2>&1; }
+npm_has() { # another version of your own stays
+  if npm_there "$1" && ! made "npm ${1%@[0-9]*}"; then npm_exact "$1" || yours=yours; else npm_exact "$1"; fi
+}
+npm_exact() { npm ls -g --prefix "$HOME/.local" --depth 0 "$1" >/dev/null 2>&1; }
 npm_do() { local had=""; ! npm_there "$1" || had=1; npm install -g --silent --no-fund --no-audit --prefix "$HOME/.local" "$1" && { [[ $had ]] || mark "npm ${1%@[0-9]*}"; }; }
 npm_undo() { npm_there "$1" || return 0; marked "npm ${1%@[0-9]*}" || return 0; npm uninstall -g --silent --prefix "$HOME/.local" "${1%@[0-9]*}" && unmark "npm ${1%@[0-9]*}"; }
 
@@ -42,9 +45,9 @@ binary_do() {
     [[ $(sum "$tmp/got") == "$3" ]] || { note "the checksum of $1 is wrong, not installed"; exit 1; }
     if [[ $4 != - ]]; then tar -xOzf "$tmp/got" --wildcards --no-wildcards-match-slash "$4" >"$tmp/bin" 2>/dev/null || tar -xOzf "$tmp/got" "./$4" >"$tmp/bin" || exit 1; else mv "$tmp/got" "$tmp/bin"; fi
     [[ -s $tmp/bin ]] && install -D -m 755 "$tmp/bin" "$HOME/.local/bin/$1"
-  ) && mark "binary $1" && mkdir -p "$state/ours" && echo "$3" >"$state/ours/binary-$1"
+  ) && mark "binary $1" && mkdir -p "$state/ours" && echo "$3" >"$state/ours/binary-$1" && sum "$HOME/.local/bin/$1" >"$state/ours/program-$1"
 }
-binary_undo() { [[ -e $HOME/.local/bin/$1 ]] || return 0; marked "binary $1" || return 0; rm -f -- "$HOME/.local/bin/$1" && unmark "binary $1"; }
+binary_undo() { [[ -e $HOME/.local/bin/$1 ]] || return 0; marked "binary $1" || return 0; [[ $(sum "$HOME/.local/bin/$1") == "$(cat "$state/ours/program-$1" 2>/dev/null)" ]] || { leave "you replaced it since"; return 0; }; rm -f -- "$HOME/.local/bin/$1" && unmark "binary $1"; }
 
 gotool_has() { [[ -x $HOME/.local/bin/$1 ]]; }
 gotool_do() { mkdir -p "$HOME/.local/bin"; GOBIN=$HOME/.local/bin go install "$2" && mark "gotool $1"; }
@@ -53,7 +56,7 @@ gotool_undo() { gotool_has "$1" || return 0; marked "gotool $1" || return 0; rm 
 rust_has() { rustup toolchain list 2>/dev/null | grep -q "^$1-" && { [[ $1 != stable ]] || rustup component list --toolchain stable --installed 2>/dev/null | grep -q '^rust-analyzer'; }; }
 rust_do() {
   local had=""; ! rustup toolchain list 2>/dev/null | grep -q "^$1-" || had=1
-  if [[ $1 == stable ]]; then rustup -q default stable 2>/dev/null && rustup -q component add --toolchain stable rustfmt clippy rust-analyzer 2>/dev/null
+  if [[ $1 == stable ]]; then rustup -q toolchain install stable 2>/dev/null && { rustup default >/dev/null 2>&1 || rustup -q default stable 2>/dev/null; } && rustup -q component add --toolchain stable rustfmt clippy rust-analyzer 2>/dev/null
   else rustup -q toolchain install "$1" --profile minimal 2>/dev/null; fi && { [[ $had ]] || mark "rust $1"; }
 }
 rust_undo() { rust_has "$1" || return 0; marked "rust $1" || return 0; rustup -q toolchain uninstall "$1" 2>/dev/null && unmark "rust $1"; }

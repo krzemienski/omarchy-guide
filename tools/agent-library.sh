@@ -15,7 +15,7 @@ case ${1:-} in
 pack)
   folder=$(realpath -- "${2:?name the folder}") out=$(realpath -m -- "${3:-$HOME/agent-library.tar.zst}")
   [[ -d $folder ]] || die "no folder $folder"
-  umask 077; lists=$(mktemp -d)
+  umask 077; lists=$(mktemp -d); trap 'rm -f -- "$lists"/{links.tsv,marketplaces,plugins}; rmdir -- "$lists"' EXIT
   # Links in your home folder that lead into FOLDER: where each one is, and where it leads.
   python3 -I - "$HOME" "$folder" >"$lists/links.tsv" <<'P'
 import os, sys
@@ -26,6 +26,7 @@ for here, folders, files in os.walk(home):
         place = os.path.join(here, name)
         if os.path.islink(place):
             leads = os.path.normpath(os.path.join(here, os.readlink(place)))
+            if not leads.startswith(folder + "/"): leads = os.path.realpath(place)
             if leads.startswith(folder + "/") and not {"\t", "\n"} & set(place + leads):
                 print(os.path.relpath(place, home), os.path.relpath(leads, folder), sep="\t")
 P
@@ -59,7 +60,7 @@ unpack)
 check)
   [[ -f $shelf/from ]] || exit 1
   [[ ! -f ${2:-} || $(sha256sum <"$2") == "$(<"$shelf/from")" ]] || exit 1
-  while IFS=$'\t' read -r place inside; do [[ -e $HOME/$place || ! -e $shelf/library/$inside ]] || exit 1; done <"$shelf/links.tsv"
+  while IFS=$'\t' read -r place inside; do [[ -e $HOME/$place || -L $HOME/$place || ! -e $shelf/library/$inside ]] || exit 1; done <"$shelf/links.tsv"
   ;;
 *) sed -n '2,/^set /p' "$0" | sed -e '/^set /d' -e 's/^# \{0,1\}//'; exit 2 ;;
 esac

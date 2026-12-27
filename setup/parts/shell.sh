@@ -5,7 +5,7 @@ terminal_get() { omarchy default terminal 2>/dev/null; }
 terminal_set() { [[ -z $1 ]] || { [[ $1 != ghostty ]] || have ghostty; } && omarchy default terminal "$1" >/dev/null; }
 textsize_get() { omarchy display text size 2>/dev/null | sed -n "s/^text size: \([0-9]*\).*/\1/p"; }
 textsize_set() { [[ -z $1 ]] || omarchy display text size "$1" >/dev/null; }
-git_get() { git config --global --get "$1"; }
+git_get() { git config --global --get "$1" || [[ $? == 1 ]]; } # 1: not set
 git_set() { if [[ -n $1 ]]; then git config --global "$2" "$1"; else git config --global --unset "$2"; fi; }
 
 steps() {

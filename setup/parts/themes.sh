@@ -25,7 +25,7 @@ on_has() { # switched once; after that your choice stays, unless you name a them
 }
 # Only the desktop: Omarchy carries its theme on to the terminals and editors, and one set there would stay put.
 on_do() { bash "$tool" --theme "$wanted" "$kind" --only omarchy --activate >/dev/null && mark "theme switched"; }
-on_undo() { bash "$tool" --theme all --uninstall --animated --plain >/dev/null && { ! made "theme switched" || unmark "theme switched"; }; }
+on_undo() { bash "$tool" --theme all --uninstall --animated --plain >/dev/null && { ! made "theme switched" || unmark "theme switched"; } && rm -f "$state/choice/moving" "$state/choice/keep" && { [[ $(theme_now) != hyper-* ]] || leave "the theme that is on stays until you choose another"; }; }
 
 steps() {
   [[ " ${all[*]} " == *" $wanted "* ]] || { step "no such theme: $wanted" false; return; }

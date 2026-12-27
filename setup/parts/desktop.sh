@@ -8,9 +8,9 @@ pieces=(apps tiling workspaces shortcuts touchpad touchscreen animations)
 on() { grep -qxF -- "$1" "$HOME/.local/state/gnome-ways/pieces" 2>/dev/null; }
 chosen() { [[ -s $HOME/.local/state/gnome-ways/pieces ]]; } # an update keeps to the pieces that are on
 piece_has() {
-  if on "$1"; then current; else [[ $1 != apps || ! -d $HOME/.config/omarchy/plugins/nick.gnome-apps ]] && chosen && yours=yours; fi
+  if on "$1"; then current; else chosen && yours=yours; fi
 }
-piece_there() { on "$1" || { [[ $1 == apps ]] && [[ -d $HOME/.config/omarchy/plugins/nick.gnome-apps ]]; }; } # an older version
+piece_there() { on "$1"; }
 current() { [[ -d $installed ]] && diff -rq -x lab -x .git -x .gitignore -x "*.md" -x gnome-apps "$here/gnome-ways" "$installed" >/dev/null && diff -rq -x .git "$here/share/gnome-apps/plugin" "$HOME/.config/omarchy/plugins/gnomeways.apps" >/dev/null; }
 
 # All pieces in one go: they are checked together, and one reload is enough.

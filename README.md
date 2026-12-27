@@ -63,7 +63,9 @@ git pull && ./setup.sh          # update
 ./setup.sh --remove all         # everything
 ```
 
-A file of yours that has to change is kept in `~/.local/state/omarchy-setup` first. Installed packages stay when you remove a part, because other things may need them by then.
+A file of yours that has to change is kept in `~/.local/state/omarchy-setup` first. The programs, plugins and themes come from their own projects, mostly in their latest version. Only the single programs from GitHub and Hyper are held to a checksum, so read [docs/parts.md](docs/parts.md) before you run it on a machine you care about.
+
+Installed packages stay when you remove a part, because other things may need them by then.
 
 ## Your own values
 

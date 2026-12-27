@@ -18,7 +18,7 @@ omp_do() {
   local want=$here/setup/files/$1 key=omp/${1##*/} now; now=$(omp_now | jq -e 'map_values(.value)') || return 1
   mkdir -p "$state/json/omp"
   merge 'remember($t[0]; $o[0]; $w[0]; $deep)' "$key" false "$want" <<<"$now" >"$state/json/$key.was.new" && mv "$state/json/$key.was.new" "$state/json/$key.was" &&
-    omp_set < <(merge '. as $n | apply($t[0]; $o[0]; $deep) | with_entries(select(.value != $n[.key]))' "$key" false "$want" <<<"$now") && cat "$want" >"$state/json/$key.ours"
+    omp_set < <(merge '. as $n | apply($t[0]; $o[0]; $deep) | with_entries(select(.value != $n[.key]))' "$key" false "$want" <<<"$now") && json_record "$key" "$want"
 }
 omp_undo() { # only what is still ours: the earlier value comes back, or the setting goes
   local key=omp/${1##*/} now then name; [[ -s $state/json/$key.ours ]] || { leave "not from this setup"; return 0; }
@@ -29,7 +29,7 @@ omp_undo() { # only what is still ours: the earlier value comes back, or the set
 
 plugin_has() {
   plugin_there "$1" && jq -e --arg p "$1" '.enabledPlugins[$p] == true' "$HOME/.claude/settings.json" >/dev/null 2>&1 && return
-  made "plugin $1" && yours=yours # you took it out or switched it off since
+  if made "plugin $1" || plugin_there "$1"; then yours=yours; else return 1; fi # you took it out or switched it off
 }
 plugin_there() { jq -e --arg p "$1" '.plugins | has($p)' "$HOME/.claude/plugins/installed_plugins.json" >/dev/null 2>&1; }
 plugin_do() { claude plugin install --scope user "$1" >/dev/null </dev/null && mark "plugin $1"; }

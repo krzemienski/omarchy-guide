@@ -103,24 +103,26 @@ needs() { # LABEL NAME...: false, and says so, when a value is missing
 
 # --- values -----------------------------------------------------------------------
 # step LABEL value KEY WANT NAME [ARGS...]: NAME_get ARGS prints the value of today, NAME_set NEW ARGS
-# changes it, and an empty NEW means none. What it was before and what this setup wrote are kept, so
+# changes it, and an empty NEW means none. A NAME_get that fails means "no answer", never "no value". What it was before and what this setup wrote are kept, so
 # a value that you changed later stays yours, in an update and in an undo.
 value_has() {
   local key=$1 want=$2 name=$3 now; shift 3
-  now=$("${name}_get" "$@"); [[ $now != "$want" ]] || return 0
+  now=$("${name}_get" "$@") || return 1; [[ $now != "$want" ]] || return 0
   [[ -e $state/ours/$key && $now != "$(<"$state/ours/$key")" ]] && yours=yours
 }
 value_there() { local name=$3; shift 3; [[ -n $("${name}_get" "$@") ]]; }
 value_do() {
-  local key=$1 want=$2 name=$3; shift 3
+  local key=$1 want=$2 name=$3 now; shift 3
+  now=$("${name}_get" "$@") || { note "no answer about its value of today, so nothing was changed"; return 1; }
   mkdir -p "$state/was" "$state/ours"
-  [[ -e $state/was/$key ]] || "${name}_get" "$@" >"$state/was/$key"
+  [[ -e $state/was/$key ]] || printf '%s\n' "$now" >"$state/was/$key"
   "${name}_set" "$want" "$@" && printf '%s\n' "$want" >"$state/ours/$key"
 }
 value_undo() {
   local key=$1 name=$3 now was; shift 3
   [[ -e $state/was/$key && -e $state/ours/$key ]] || { leave "it was like this before this setup"; return 0; }
-  now=$("${name}_get" "$@") was=$(<"$state/was/$key")
+  now=$("${name}_get" "$@") || { note "no answer about its value of today; try again later"; return 1; }
+  was=$(<"$state/was/$key")
   if [[ $now != "$(<"$state/ours/$key")" ]]; then leave "you changed it since"
   else "${name}_set" "$was" "$@" && [[ $("${name}_get" "$@") == "$was" ]] || return 1; fi
   rm -f "$state/was/$key" "$state/ours/$key"
@@ -206,7 +208,7 @@ rootfile_undo() {
 }
 
 # One setting on a line of its own, in a file that is otherwise yours: FILE PATTERN LINE.
-line_get() { grep -E -- "$2" "$HOME/$1" 2>/dev/null | tail -n 1; }
+line_get() { [[ ! -e $HOME/$1 ]] || awk 1 "$HOME/$1" | { grep -E -- "$2" || true; } | tail -n 1; }
 line_set() { # NEW FILE PATTERN
   local file=$HOME/$2 at; mkdir -p "$(dirname "$file")"; [[ -e $file ]] || : >"$file"
   at=$(grep -nE -- "$3" "$file" | tail -n 1 | cut -d: -f1)
@@ -239,8 +241,12 @@ json_do() {
     umask 077
     merge 'remember($t[0]; $o[0]; $w[0]; $deep)' "$key" true "$want" <"$dest" >"$state/json/$key.was.new" &&
       merge 'apply($t[0]; $o[0]; $deep)' "$key" true "$want" <"$dest" >"$dest.new-setup" &&
-      mv "$state/json/$key.was.new" "$state/json/$key.was" && cat "$want" >"$state/json/$key.ours"
+      mv "$state/json/$key.was.new" "$state/json/$key.was" && json_record "$key" "$want"
   ) && cat "$dest.new-setup" >"$dest"; local result=$?; rm -f "$dest.new-setup"; return $result
+}
+json_record() { # KEY WANT: what we wrote, with what an earlier version of ours wrote and this one does not
+  local ours=$state/json/$1.ours old=/dev/null; [[ ! -s $ours ]] || old=$ours
+  jq -n --slurpfile o "$old" --slurpfile t "$2" '($o[0] // {}) * $t[0]' >"$ours.new" && mv "$ours.new" "$ours"
 }
 json_undo() {
   local dest=$HOME/$2 key=$2/${1##*/}
@@ -261,7 +267,8 @@ clone_undo() { # only a clone of ours without anything of yours in it, also not 
   clone_there "$@" || return 0
   marked "clone $2" || return 0
   local extra; extra=$(git -C "$HOME/$2" status --porcelain --ignored) || return 1
-  [[ -z $(grep -vE '^!! (cache|log)/' <<<"$extra") ]] || { leave "you have files of your own in $(tilde "$HOME/$2")"; return 0; }
+  extra=$(grep -vE '^!! (cache|log)/' <<<"$extra"; git -C "$HOME/$2" log --branches --not --remotes --oneline; git -C "$HOME/$2" stash list)
+  [[ -z $extra ]] || { leave "you have files or commits of your own in $(tilde "$HOME/$2")"; return 0; }
   rm -rf -- "${HOME:?}/${2:?}" && unmark "clone $2"
 }
 

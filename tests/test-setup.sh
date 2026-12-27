@@ -32,7 +32,7 @@ S
 cat >"$T/r/setup/parts/three.sh" <<'S'
 about="third"
 recommended=no
-name_get() { cat "$HOME/$1" 2>/dev/null; }
+name_get() { [[ ! -e $HOME/silent ]] && { cat "$HOME/$1" 2>/dev/null || true; }; }
 name_set() { [[ ! -e $HOME/stuck ]] && if [[ -n $1 ]]; then echo "$1" >"$HOME/$2"; else rm -f "$HOME/$2"; fi; }
 steps() {
   step "outer" clone "$ORIGIN" outer
@@ -89,6 +89,13 @@ echo me >"$HOME/who"; git clone -q "$ORIGIN" "$HOME/outer"; mkdir "$HOME/outer/c
 run --yes three; run --yes --remove three; is "a clone that was there before stays, and so does the value" "$(cat "$HOME/outer/custom/mine" "$HOME/who" | xargs) $([[ -e $HOME/outer/custom/inner ]] && echo there)" "x me "
 mv "$HOME/outer" "$T/gone"; run --yes three; echo x >"$HOME/outer/custom/mine"; run --yes --remove three
 is "a clone of ours with files of yours in it stays" "$(cat "$HOME/outer/custom/mine")" x
+rm "$HOME/outer/custom/mine"; git -C "$HOME/outer" -c user.name=t -c user.email=t@localhost commit -q --allow-empty -m mine
+rm -rf "$HOME/.local/state/omarchy-setup"; mkdir -p "$HOME/.local/state/omarchy-setup"; echo "clone outer" >"$HOME/.local/state/omarchy-setup/made"
+run --yes --remove three; is "a clone with a commit of yours stays" "$(git -C "$HOME/outer" log --oneline | wc -l)" 2
+echo me >"$HOME/who"; run --yes three; touch "$HOME/silent"; run --yes --remove three; one="$code $(cat "$HOME/.local/state/omarchy-setup/was/who")"
+rm "$HOME/silent"; run --yes --remove three; is "no answer is not taken for no value" "$one $code $(cat "$HOME/who")" "1 me 0 me"
+echo '{"env":{"OLD":"1"}}' >"$T/r/setup/files/router.json"; run --yes three; echo '{"env":{"NEW":"1"}}' >"$T/r/setup/files/router.json"; run --yes three
+run --yes --remove three; is "a setting that a later version drops goes too" "$(json)" '{"b":"keep"}'
 mkdir "$HOME/dots"; echo linked >"$HOME/dots/conf"; rm -f "$HOME/.conf"; ln -s dots/conf "$HOME/.conf"
 rm -rf "$HOME/.local/state/omarchy-setup"; run --yes one; run --yes --remove one; is "a link comes back as a link" "$(readlink "$HOME/.conf") $(cat "$HOME/.conf")" "dots/conf linked"
 is "no private value is left in /tmp" "$(find "${TMPDIR:-/tmp}" -maxdepth 1 -name 'tmp.*.src' -newer "$T/gitconfig-start" 2>/dev/null)" ""
