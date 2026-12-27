@@ -2,7 +2,7 @@ about="zsh with oh-my-zsh and powerlevel10k, Ghostty as the terminal, Hack Nerd 
 recommended=yes
 
 terminal_has() { [[ $(omarchy default terminal 2>/dev/null) == ghostty ]]; }
-terminal_do() { remember_was terminal "$(omarchy default terminal)"; omarchy default terminal ghostty >/dev/null; }
+terminal_do() { have ghostty || return 1; remember_was terminal "$(omarchy default terminal)"; omarchy default terminal ghostty >/dev/null; }
 terminal_undo() { local was; was=$(the_was terminal); [[ -z $was ]] || omarchy default terminal "$was" >/dev/null; }
 textsize_now() { omarchy display text size 2>/dev/null | sed -n "s/^text size: \([0-9]*\).*/\1/p"; }
 textsize_has() { [[ $(textsize_now) == "$1" ]]; }

@@ -18,8 +18,9 @@ line() { # RESULT TEXT
   printf '%s\t%s\t%s\n' "$part" "$1" "$2" >>"$results"
 }
 root() { # a command as root; asks for the password at most once in a while
-  if sudo -n true 2>/dev/null || [[ -t 0 ]]; then sudo "$@"; else echo "    needs your password: run this in a terminal" >&2; return 1; fi
+  can_root && sudo "$@"
 }
+can_root() { sudo -n true 2>/dev/null || [[ -t 0 ]] || { note "needs your password: run this in a terminal"; return 1; }; }
 
 read_about() { # PART -> about, recommended
   about=$(sed -n 's/^about="\(.*\)"$/\1/p' "$here/setup/parts/$1.sh")
@@ -55,21 +56,21 @@ summary() {
 # KIND_there a check can tell an older or changed one ("differs") from one that is not there.
 # A step counts as done only when its own test passes afterwards.
 step() {
-  local label=$1 kind=$2; shift 2
+  local _label=$1 _kind=$2; shift 2
   case $mode in
   check)
-    if "${kind}_has" "$@"; then line ok "$label"
-    elif declare -F "${kind}_there" >/dev/null && "${kind}_there" "$@"; then line differs "$label"
-    else line missing "$label"; fi ;;
-  dry) if "${kind}_has" "$@"; then line ok "$label"; else line would "$label"; fi ;;
+    if "${_kind}_has" "$@"; then line ok "$_label"
+    elif declare -F "${_kind}_there" >/dev/null && "${_kind}_there" "$@"; then line differs "$_label"
+    else line missing "$_label"; fi ;;
+  dry) if "${_kind}_has" "$@"; then line ok "$_label"; else line would "$_label"; fi ;;
   apply)
-    if "${kind}_has" "$@"; then line ok "$label"
-    elif "${kind}_do" "$@" && "${kind}_has" "$@"; then line done "$label"
-    else line FAILED "$label"; fi ;;
+    if "${_kind}_has" "$@"; then line ok "$_label"
+    elif "${_kind}_do" "$@" && "${_kind}_has" "$@"; then line done "$_label"
+    else line FAILED "$_label"; fi ;;
   remove)
-    if ! declare -F "${kind}_undo" >/dev/null; then line stays "$label"
-    elif "${kind}_undo" "$@"; then line removed "$label"
-    else line FAILED "$label"; fi ;;
+    if ! declare -F "${_kind}_undo" >/dev/null; then line stays "$_label"
+    elif "${_kind}_undo" "$@"; then line removed "$_label"
+    else line FAILED "$_label"; fi ;;
   esac
 }
 skip() { line skipped "$*"; }
@@ -95,7 +96,7 @@ the_was() { cat "$state/was/$1" 2>/dev/null; rm -f "$state/was/$1"; } # read onc
 
 read_list() { sed -e 's/[[:space:]]*#.*//' -e '/^[[:space:]]*$/d' "$here/setup/lists/$1"; }
 packages_has() { local want; mapfile -t want < <(read_list "$1"); pacman -Qq "${want[@]}" >/dev/null 2>&1; }
-packages_do() { local want; mapfile -t want < <(read_list "$1"); omarchy pkg add "${want[@]}"; }
+packages_do() { local want; mapfile -t want < <(read_list "$1"); can_root && omarchy pkg add "${want[@]}"; }
 
 # --- files ------------------------------------------------------------------------
 # A file of ours carries a checksum in the record. One that was there before is kept once in

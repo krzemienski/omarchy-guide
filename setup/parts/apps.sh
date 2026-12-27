@@ -12,9 +12,10 @@ tool_undo() { file_undo - ".local/bin/$1"; }
 hyper_has() { [[ -f $HOME/.local/share/applications/hyper.desktop && $(sum "$HOME/.local/share/appimages/hyper/Hyper.AppImage" 2>/dev/null) == "$hyper_sum" ]]; }
 hyper_do() {
   local to; to=$(mktemp -d) || return 1
-  curl -fsSL --max-time 600 -o "$to/Hyper.AppImage" "$hyper_url" && [[ $(sum "$to/Hyper.AppImage") == "$hyper_sum" ]] && "$here/share/appimage/appimage-install" "$to/Hyper.AppImage" >/dev/null
+  curl -fsSL --max-time 600 -o "$to/Hyper.AppImage" "$hyper_url" && [[ $(sum "$to/Hyper.AppImage") == "$hyper_sum" ]] && "$here/share/appimage/appimage-install" --extract-and-run "$to/Hyper.AppImage" >/dev/null
   local result=$?; rm -rf "$to"; return $result
 }
+# --extract-and-run: this AppImage has the old runtime, and this way it needs no extra package.
 hyper_undo() { [[ ! -f $HOME/.local/share/applications/hyper.desktop ]] || "$here/share/appimage/appimage-remove" hyper >/dev/null; }
 
 steps() {

@@ -6,9 +6,9 @@ installed=$HOME/.local/share/gnome-ways
 pieces=(apps tiling workspaces shortcuts touchpad touchscreen animations)
 
 on() { grep -qxF -- "$1" "$HOME/.local/state/gnome-ways/pieces" 2>/dev/null; }
-piece_has() { on "$1" && cmp -s "$here/gnome-ways/pieces/$1.keys" "$installed/gnome-ways/pieces/$1.keys" && current; }
+piece_has() { on "$1" && current; }
 piece_there() { on "$1" || { [[ $1 == apps ]] && [[ -d $HOME/.config/omarchy/plugins/nick.gnome-apps ]]; }; } # an older version
-current() { [[ -d $installed ]] && diff -rq -x lab -x .git "$here/gnome-ways" "$installed/gnome-ways" >/dev/null && diff -rq -x .git "$here/share/gnome-apps/plugin" "$HOME/.config/omarchy/plugins/gnomeways.apps" >/dev/null; }
+current() { [[ -d $installed ]] && diff -rq -x lab -x .git -x .gitignore -x "*.md" -x gnome-apps "$here/gnome-ways" "$installed" >/dev/null && diff -rq -x .git "$here/share/gnome-apps/plugin" "$HOME/.config/omarchy/plugins/gnomeways.apps" >/dev/null; }
 
 # All pieces in one go: they are checked together, and one reload is enough.
 all_has() { local p; for p in "${pieces[@]}"; do on "$p" || return 1; done; current; }
