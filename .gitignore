@@ -1,0 +1,30 @@
+# An allow-list: only what is named here can be committed. Everything else in this folder is
+# private work: research, recordings of tests, plans, and the lab machine with its access data.
+/*
+!/.gitignore
+!/README.md
+!/LICENSE
+!/setup.sh
+!/setup/
+!/docs/
+/docs/journals/
+!/gnome-ways/
+!/share/
+!/guide/
+!/tests/
+!/tools/
+/tools/*
+!/tools/agent-themes/
+!/tools/hyper-anim/
+!/tools/hyper-themes/
+!/tools/theme-store/
+!/tools/check-private.sh
+
+/gnome-ways/lab/
+/share/hyper-black/showcase/*.mp4
+/tools/hyper-anim/out/
+__pycache__/
+.venv/
+.pytest_cache/
+*.new-setup
+/tools/agent-themes/out/

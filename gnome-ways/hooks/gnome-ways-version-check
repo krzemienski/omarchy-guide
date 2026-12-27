@@ -1,0 +1,5 @@
+#!/bin/bash
+# Tells you once when an update brought a version gnome-ways was not tested with.
+command="$HOME/.local/share/gnome-ways/gnome-ways"
+[[ -x $command ]] || exit 0
+exec "$command" check --notify

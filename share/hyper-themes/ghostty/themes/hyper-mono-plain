@@ -1,0 +1,24 @@
+# Hyper Mono (plain): White and silver over flat black. Generated; do not edit.
+background = #000000
+foreground = #FFFFFF
+cursor-color = #F5F5F5
+cursor-text = #000000
+selection-background = #3A3D42
+selection-foreground = #FFFFFF
+
+palette = 0=#000000
+palette = 1=#E8686A
+palette = 2=#86B98A
+palette = 3=#D6BE7C
+palette = 4=#8AA3D1
+palette = 5=#B897C9
+palette = 6=#84B9C2
+palette = 7=#CFD0D3
+palette = 8=#7B7D82
+palette = 9=#F49A9A
+palette = 10=#AFDDB2
+palette = 11=#EBD9A4
+palette = 12=#B3C7EE
+palette = 13=#D9BDE6
+palette = 14=#AEDDE5
+palette = 15=#FFFFFF

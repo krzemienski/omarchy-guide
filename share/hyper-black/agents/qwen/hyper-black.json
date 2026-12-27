@@ -1,0 +1,26 @@
+{
+  "name": "hyper-black",
+  "type": "custom",
+  "Background": "#000000",
+  "Foreground": "#FFFFFF",
+  "LightBlue": "#6A76FB",
+  "AccentBlue": "#3E70FC",
+  "AccentPurple": "#F81CE5",
+  "AccentCyan": "#20C5C6",
+  "AccentGreen": "#1DC121",
+  "AccentYellow": "#C7C329",
+  "AccentRed": "#EB271D",
+  "Comment": "#7A7A7A",
+  "Gray": "#6F7581",
+  "DarkGray": "#3c3c3c",
+  "DiffAdded": "#041d05",
+  "DiffRemoved": "#230604",
+  "GradientColors": [
+    "#F81CE5",
+    "#FF8A3D"
+  ],
+  "border": {
+    "default": "#3c3c3c",
+    "focused": "#F81CE5"
+  }
+}

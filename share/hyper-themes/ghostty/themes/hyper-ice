@@ -1,0 +1,27 @@
+# Hyper Ice: Ice cyan and frost white over flat black. Generated; do not edit.
+background = #000000
+foreground = #F2FCFF
+cursor-color = #6FE3FF
+cursor-text = #000000
+selection-background = #0D4252
+selection-foreground = #F2FCFF
+
+palette = 0=#000000
+palette = 1=#FF6476
+palette = 2=#5CD3A4
+palette = 3=#E6D07A
+palette = 4=#6AA5FF
+palette = 5=#B59AF5
+palette = 6=#55CFEE
+palette = 7=#C3D6DE
+palette = 8=#6E808A
+palette = 9=#FF98A4
+palette = 10=#97F2CC
+palette = 11=#FFEBA6
+palette = 12=#A3C9FF
+palette = 13=#D6C4FF
+palette = 14=#A6F0FF
+palette = 15=#F2FCFF
+
+# The animated background; the installer puts the shader here.
+custom-shader = ~/.config/ghostty/shaders/hyper-ice.glsl

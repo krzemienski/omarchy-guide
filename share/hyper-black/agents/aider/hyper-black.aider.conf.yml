@@ -1,0 +1,13 @@
+# hyper-black for aider: Hyper pink input, white replies, hot red errors, orange warnings.
+# Merge these keys into ~/.aider.conf.yml (install.sh --activate --only aider does it with yq).
+dark-mode: true
+user-input-color: "#F81CE5"
+assistant-output-color: "#FFFFFF"
+tool-output-color: "#6F7581"
+tool-error-color: "#EB271D"
+tool-warning-color: "#FF8A3D"
+completion-menu-color: "#FFFFFF"
+completion-menu-bg-color: "#1A1A1A"
+completion-menu-current-color: "#000000"
+completion-menu-current-bg-color: "#F81CE5"
+code-theme: fruity

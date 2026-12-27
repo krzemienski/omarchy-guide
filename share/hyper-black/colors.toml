@@ -1,0 +1,36 @@
+# hyper-black: Hyper 3.4.1 defaults + Hyper Term Black (hsnazar.hyper-term-theme 0.3.0, MIT)
+mode = "dark"
+
+accent = "#F81CE5"
+selection = "#4A0845"
+muted = "#7A7A7A"
+
+background = "#000000"
+dark_background = "#000000"
+darker_background = "#000000"
+lighter_background = "#1A1A1A"
+
+foreground = "#C7C7C7"
+dark_foreground = "#6F7581"
+light_foreground = "#D7DAE0"
+bright_foreground = "#FFFFFF"
+
+red = "#EB271D"
+yellow = "#C7C329"
+orange = "#FF8A3D"
+green = "#1DC121"
+cyan = "#20C5C6"
+blue = "#3E70FC"
+magenta = "#C839C5"
+brown = "#B4881D"
+
+bright_red = "#FD6F6B"
+bright_yellow = "#FFFA72"
+bright_green = "#67F86F"
+bright_cyan = "#68FDFE"
+bright_blue = "#6A76FB"
+bright_magenta = "#FD7CFC"
+
+# Focused windows glow Hyper pink into orange; unfocused ones use Hyper's #333 border.
+hyprland_active_border = "rgba(f81ce5ee) rgba(ff8a3dee) 45deg"
+hyprland_inactive_border = "rgba(333333aa)"

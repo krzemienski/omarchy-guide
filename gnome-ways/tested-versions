@@ -1,0 +1,4 @@
+# Versions this package was tested with. `gnome-ways check` compares them with this machine.
+omarchy 4.6.2-1 4.6.3-1
+hyprland 0.57.2
+quickshell 0.3.2

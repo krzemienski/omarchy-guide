@@ -1,0 +1,36 @@
+# hyper-gold: Gold and bronze over flat black. Generated from share/hyper-themes/palettes/hyper-gold.toml; do not edit.
+mode = "dark"
+
+accent = "#FFC629"
+selection = "#4A3705"
+muted = "#827A66"
+
+background = "#000000"
+dark_background = "#000000"
+darker_background = "#000000"
+lighter_background = "#1C1911"
+
+foreground = "#D9D0B8"
+dark_foreground = "#80775F"
+light_foreground = "#EAE2CC"
+bright_foreground = "#FFF9E8"
+
+red = "#FF5A47"
+yellow = "#F2C230"
+orange = "#F0924A"
+green = "#8FC24A"
+cyan = "#4DBBA6"
+blue = "#6C93F2"
+magenta = "#D973B0"
+brown = "#B07A2E"
+
+bright_red = "#FF8F80"
+bright_yellow = "#FFE27A"
+bright_green = "#C0E882"
+bright_cyan = "#8CE5D2"
+bright_blue = "#A3BDFF"
+bright_magenta = "#F2A6D4"
+
+# Focused windows glow in the theme's two colours; unfocused ones stay dark grey.
+hyprland_active_border = "rgba(ffc629ee) rgba(e8873aee) 45deg"
+hyprland_inactive_border = "rgba(333333aa)"

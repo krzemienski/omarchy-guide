@@ -1,0 +1,105 @@
+#!/bin/bash
+
+# appimage-remove: remove an AppImage installed by appimage-install, with its
+# launcher entry and icons. The app's own settings and data are left alone.
+
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+Usage: appimage-remove <id>...
+       appimage-remove --list
+
+Removes the AppImage, launcher entry and icons that appimage-install put in
+~/.local/share for each id. App settings and data (for example ~/.config/<App>)
+are left in place; delete those yourself if you want them gone.
+
+Options:
+  --list      List the AppImages installed by appimage-install.
+  -h, --help  Show this help.
+EOF
+}
+
+data_home=${XDG_DATA_HOME:-$HOME/.local/share}
+APPS_ROOT="$data_home/appimages"
+APPLICATIONS_DIR="$data_home/applications"
+ICON_DIR="$data_home/icons/hicolor"
+
+die() {
+  echo "appimage-remove: $*" >&2
+  exit 1
+}
+
+entry_value() {
+  awk -v key="$1" '/^\[/ { group = $0; next } group == "[Desktop Entry]" && index($0, key "=") == 1 { print substr($0, length(key) + 2); exit }' "$2" 2>/dev/null
+}
+
+list() {
+  local dir id desktop name version exec mode found=0
+  for dir in "$APPS_ROOT"/*/; do
+    [[ -f $dir.manifest ]] || continue
+    id=$(basename -- "$dir")
+    desktop="$APPLICATIONS_DIR/$id.desktop"
+    name=$(entry_value Name "$desktop")
+    version=$(entry_value X-AppImage-Version "$desktop")
+    exec=$(entry_value Exec "$desktop")
+    if [[ ! -f $desktop ]]; then
+      mode="launcher missing"
+    elif [[ $exec == *--appimage-extract-and-run* ]]; then
+      mode="extract-and-run"
+    else
+      mode="mount"
+    fi
+    printf '%-20s %-24s %-16s %s\n' "$id" "${name:-?}" "${version:-?}" "$mode"
+    found=1
+  done
+  ((found)) || echo "No AppImages installed by appimage-install."
+}
+
+remove_one() {
+  local id=$1 dir manifest path left
+  [[ $id =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || die "not an id: $id"
+  dir="$APPS_ROOT/$id"
+  manifest="$dir/.manifest"
+  [[ -f $manifest ]] || die "$id was not installed by appimage-install (no $manifest); see appimage-remove --list"
+
+  # Only paths inside the folders appimage-install writes to are removed, so a
+  # damaged manifest cannot reach anything else.
+  while IFS= read -r path; do
+    [[ -n $path && $path != *..* ]] || continue
+    case $path in
+    "$APPLICATIONS_DIR"/*.desktop | "$ICON_DIR"/*/apps/* | "$dir"/*) rm -f -- "$path" ;;
+    *) echo "appimage-remove: skipping unexpected path in manifest: $path" >&2 ;;
+    esac
+  done <"$manifest"
+  rm -f -- "$manifest"
+
+  # Anything else in the folder (say a portable home made with
+  # --appimage-portable-home) is the user's data, so the folder stays then.
+  if ! rmdir -- "$dir" 2>/dev/null; then
+    left=$(find "$dir" -mindepth 1 -maxdepth 1 -printf '  %p\n' | head -n 5)
+    echo "Kept $dir, which still holds files appimage-install did not make:"
+    echo "$left"
+  fi
+  echo "Removed $id."
+}
+
+(($#)) || {
+  usage >&2
+  exit 1
+}
+case $1 in
+-h | --help)
+  usage
+  exit 0
+  ;;
+--list)
+  list
+  exit 0
+  ;;
+-*) die "unknown option: $1 (see --help)" ;;
+esac
+
+for id in "$@"; do remove_one "$id"; done
+update-desktop-database -q "$APPLICATIONS_DIR" 2>/dev/null || true
+gtk-update-icon-cache -q "$ICON_DIR" &>/dev/null || true

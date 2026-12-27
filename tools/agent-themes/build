@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Build the hyper-black coding-agent theme kit from ~/omarchy-guide/share/hyper-black/colors.toml
+# into ~/omarchy-guide/share/hyper-black/agents/. Usage: build [--colors FILE] [--out DIR]
+# The logic lives in kit.py so the tests can import it.
+set -euo pipefail
+exec python3 -I "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/kit.py" "$@"

@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "gnomeways.system-monitor",
+  "name": "System Monitor",
+  "version": "1.0.0",
+  "author": "gnome-ways",
+  "description": "CPU, memory, network, disk, graphics, temperature and battery in the bar, with details on hover",
+  "kinds": ["service", "bar-widget"],
+  "keepLoaded": true,
+  "entryPoints": { "service": "Service.qml", "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "System Monitor",
+    "description": "CPU, memory, network and more, with details on hover",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

@@ -1,0 +1,523 @@
+#!/bin/bash
+# GNOME's way of working on Omarchy, in pieces you can add and remove one by one.
+#
+#   gnome-ways apply PIECE...   add or update pieces (shows what changes, then asks)
+#   gnome-ways remove PIECE     take one piece out; the shortcuts it covered work again
+#   gnome-ways undo             take everything out; your own later edits stay
+#   gnome-ways status           what is on, what failed, and which pieces exist
+#   gnome-ways check            compare this machine's versions with the tested ones
+#
+#   --dry-run            show the plan and change nothing
+#   --yes                do not ask
+#   --replace-own-keys   with --yes: also cover shortcuts you defined yourself
+#   --force-baseline     with undo: put the files back byte for byte as before the first
+#                        apply, which also drops your own later edits
+#
+# It writes only inside your home folder and never touches /usr/share/omarchy.
+# Undo also works from a text console when the desktop does not answer:
+#   ~/.local/share/gnome-ways/gnome-ways undo --yes
+set -euo pipefail
+export OMARCHY_PATH="${OMARCHY_PATH:-/usr/share/omarchy}" # unset over SSH and in a text console
+
+pkg=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
+apps="$pkg/gnome-apps" # in the installed copy
+[[ -d $apps ]] || apps="$pkg/../share/gnome-apps"
+
+hypr="$HOME/.config/hypr"
+main="$hypr/hyprland.lua"
+bindings="$hypr/bindings.lua"
+modules="$hypr/gnome_ways"
+user_settings="$hypr/gnome_ways_user.lua"
+shell_json="$HOME/.config/omarchy/shell.json"
+hooks="$HOME/.config/omarchy/hooks"
+share="$HOME/.local/share/gnome-ways"
+state="${XDG_STATE_HOME:-$HOME/.local/state}/gnome-ways"
+hook=gnome-ways-version-check
+hook_types=(post-update post-boot)
+old_script="-- >>> omarchy-gnome-tiling >>>"
+
+dry=0 yes=0 replace=0 force=0
+
+info() { printf '  %s\n' "$*"; }
+step() { printf '\n==> %s\n' "$*"; }
+warn() { printf 'Warning: %s\n' "$*" >&2; }
+die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
+usage() { awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "${BASH_SOURCE[0]}"; }
+
+# Every call has a limit, because undo must work while the desktop is frozen.
+hc() {
+  if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then timeout 2 hyprctl "$@"; else timeout 2 hyprctl --instance 0 "$@"; fi
+}
+# Reload and read in one request: Hyprland clears its errors within a tenth of a second.
+reload_errors() { # fails when Hyprland does not answer
+  local out
+  out=$(hc --batch 'reload ; configerrors' 2>/dev/null) || return 1
+  sed '/^ok$/d; /^$/d' <<<"$out"
+}
+
+confirm() {
+  ((yes)) && return 0
+  [[ -t 0 ]] || die "no answer possible here; add --yes"
+  local answer
+  read -rp "$1 [y/N] " answer
+  [[ $answer == [yY]* ]] || { echo "Nothing changed."; exit 0; }
+}
+
+# --- pieces -----------------------------------------------------------------
+
+known_pieces() {
+  echo apps
+  local file
+  for file in "$pkg"/pieces/*.keys; do [[ ! -f $file ]] || basename -- "$file" .keys; done
+}
+applied() { [[ ! -f $state/pieces ]] || cat -- "$state/pieces"; }
+is_applied() { grep -qxF -- "$1" <<<"$(applied)"; }
+keys_of() { # a piece may have none
+  local file="$pkg/pieces/$1.keys"
+  [[ $1 != apps ]] || file="$apps/keys"
+  sed -E '/^(#|$)/d' -- "$file"
+}
+
+begin_of() { if [[ $1 == apps ]]; then echo "-- >>> gnome-apps >>>"; else echo "-- >>> gnome-ways:$1 >>>"; fi; }
+end_of() { if [[ $1 == apps ]]; then echo "-- <<< gnome-apps <<<"; else echo "-- <<< gnome-ways:$1 <<<"; fi; }
+
+# A file without one marked block and the empty line added before it, otherwise byte for byte.
+without_block() { # FILE BEGIN END
+  awk -v b="$2" -v e="$3" '
+    $0 == b { skip = 1; if (blank > 0) blank--; next }
+    skip { if ($0 == e) skip = 0; next }
+    $0 == "" { blank++; next }
+    { while (blank > 0) { print ""; blank-- } print }
+    END { while (blank > 0) { print ""; blank-- } }' "$1"
+}
+
+# The switcher can also have been installed by itself, with its own installer. Then it is not a piece, and stays.
+apps_is_ours() { is_applied apps || grep -qF 'gnome_ways.core").load("apps")' "$bindings"; }
+
+check_blocks() { # every begin line must be followed by its own end line
+  local file
+  for file in "$main" "$bindings"; do
+    awk '
+      /^-- >>> (gnome-ways|gnome-apps)[^>]* >>>$/ { if (open != "") bad = 1; open = $3 }
+      /^-- <<< (gnome-ways|gnome-apps)[^<]* <<<$/ { if (open != $3) bad = 1; open = "" }
+      END { exit bad || open != "" }' "$file" ||
+      die "a gnome-ways block in $file is damaged. Remove it by hand, then run this again."
+  done
+}
+
+write_block() { # FILE BEGIN END [LINE]
+  local text
+  text=$(without_block "$1" "$2" "$3"; echo .)
+  text=${text%.}
+  if (($# > 3)); then
+    [[ -z $text || $text == *$'\n' ]] || text+=$'\n'
+    text+=$(printf '\n%s\n%s\n%s' "$2" "$4" "$3")$'\n'
+  fi
+  printf '%s' "$text" >"$1"
+}
+
+# Hyprland reloads on every save, so each file is written once, and only if it changed.
+# Writing through the existing file keeps a link into a dotfiles repo.
+write_blocks() { # all applied pieces, always after everything else in bindings.lua
+  local piece work
+  work=$(mktemp -d)
+  cat -- "$bindings" >"$work/bindings"
+  cat -- "$main" >"$work/main"
+  for piece in $(known_pieces) $(applied); do
+    [[ $piece != apps ]] || apps_is_ours || continue
+    write_block "$work/bindings" "$(begin_of "$piece")" "$(end_of "$piece")"
+  done
+  for piece in $(known_pieces); do
+    is_applied "$piece" || continue
+    write_block "$work/bindings" "$(begin_of "$piece")" "$(end_of "$piece")" \
+      "pcall(function() require(\"hypr.gnome_ways.core\").load(\"$piece\") end)"
+  done
+  write_block "$work/main" "-- >>> gnome-ways >>>" "-- <<< gnome-ways <<<"
+  if [[ -n $(applied) ]]; then
+    write_block "$work/main" "-- >>> gnome-ways >>>" "-- <<< gnome-ways <<<" 'require("hypr.gnome_ways.core").report()'
+  fi
+  cmp -s "$work/bindings" "$bindings" || cat -- "$work/bindings" >"$bindings"
+  cmp -s "$work/main" "$main" || cat -- "$work/main" >"$main"
+  rm -rf -- "$work"
+}
+
+# --- the user's own shortcuts -------------------------------------------------
+
+# Every file of the user's that hyprland.lua loads, except the ones a script wrote.
+user_files() {
+  local queue=("$main") seen=" " file name
+  while ((${#queue[@]})); do
+    file=${queue[0]}
+    queue=("${queue[@]:1}")
+    [[ $seen != *" $file "* && -f $file ]] || continue
+    seen+="$file "
+    printf '%s\n' "$file"
+    while read -r name; do
+      case $name in gnome_tiling | gnome_apps | gnome_ways*) continue ;; esac
+      queue+=("$hypr/${name//.//}.lua")
+    done < <(grep -v '^[[:space:]]*--' "$file" | grep -oE "[\"']hypr\.[A-Za-z0-9_.-]+[\"']" | tr -d "\"'" | cut -d. -f2-)
+    while read -r name; do queue+=("$hypr/$name"); done < <(
+      grep -v '^[[:space:]]*--' "$file" | grep -E 'dofile|loadfile' | grep -oE "hypr/[A-Za-z0-9_./-]+\.lua" | sed 's|^hypr/||')
+  done
+}
+
+# One spelling for each key: "super+shift + grave" and "SHIFT + SUPER + code:49" are the same.
+normal_keys() {
+  awk '
+  BEGIN {
+    n = split("ESCAPE 9 1 10 2 11 3 12 4 13 5 14 6 15 7 16 8 17 9 18 0 19 BACKSPACE 22 TAB 23 RETURN 36 GRAVE 49 SPACE 65 " \
+      "HOME 110 UP 111 PAGE_UP 112 LEFT 113 RIGHT 114 END 115 DOWN 116 PAGE_DOWN 117 DELETE 119", pair, " ")
+    for (i = 1; i < n; i += 2) code[pair[i]] = "CODE:" pair[i + 1]
+  }
+  {
+    line = toupper($0); key = ""; delete mod; sub(/.*\t/, "", line)
+    n = split(line, part, "+")
+    for (i = 1; i <= n; i++) {
+      gsub(/^[ ]+|[ ]+$/, "", part[i]); p = part[i]
+      if (p == "CONTROL") p = "CTRL"
+      if (p == "PRIOR") p = "PAGE_UP"
+      if (p == "NEXT") p = "PAGE_DOWN"
+      if (p in code) p = code[p]
+      if (p ~ /^(SUPER|SHIFT|CTRL|ALT)$/) mod[p] = 1; else key = p
+    }
+    print ("SUPER" in mod ? "SUPER+" : "") ("CTRL" in mod ? "CTRL+" : "") ("ALT" in mod ? "ALT+" : "") ("SHIFT" in mod ? "SHIFT+" : "") key "\t" $0
+  }'
+}
+
+own_binds() { # KEYS<tab>FILE:LINE<tab>SPELLING
+  local file
+  while read -r file; do
+    awk -v file="${file#"$hypr/"}" 'BEGIN { RS = "\0" } {
+      text = $0; line = 1
+      n = split(text, lines, "\n"); text = ""
+      for (i = 1; i <= n; i++) { if (lines[i] ~ /^[ \t]*--/) lines[i] = ""; text = text lines[i] "\n" }
+      while (match(text, /(o\.(re)?bind[a-z_]*|hl\.bind)[ \t\n]*\([ \t\n]*["\047][^"\047]+["\047]/)) {
+        before = substr(text, 1, RSTART - 1); found = substr(text, RSTART, RLENGTH)
+        line += gsub(/\n/, "", before)
+        keys = found; sub(/^[^"\047]*["\047]/, "", keys); sub(/["\047]$/, "", keys)
+        print file ":" line "\t" keys
+        text = substr(text, RSTART + RLENGTH); line += gsub(/\n/, "", found)
+      }
+    }' "$file"
+  done < <(user_files) | normal_keys
+}
+
+covered_binds() { # the user's own binds that these pieces take over
+  local piece own
+  own=$(own_binds)
+  [[ -n $own ]] || return 0
+  for piece in "$@"; do
+    keys_of "$piece" | normal_keys | cut -f1 | sort -u | while read -r key; do
+      awk -F'\t' -v key="$key" -v piece="$piece" '$1 == key { printf "%s  (%s, covered by %s)\n", $3, $2, piece }' <<<"$own"
+    done
+  done
+}
+
+# Omarchy Shell watches its settings file and falls back to defaults if it catches it half written,
+# which would lose the user's bar and dock. So the file is always swapped in whole.
+replace_file() { # FILE, new content on stdin
+  local target new
+  target=$(readlink -f -- "$1")
+  new=$(mktemp -- "$target.XXXXXX")
+  cat >"$new" && [[ -s $new ]] && chmod --reference="$target" -- "$new" && mv -f -- "$new" "$target" || { rm -f -- "$new"; return 1; }
+}
+
+# --- saving and restoring -----------------------------------------------------
+
+save_to() { # DIR
+  mkdir -p "$1"
+  # The contents, not the links: a link in a copy would lead back to the live file.
+  cp -aL -- "$hypr" "$1/hypr" 2>/dev/null || true # a link that leads nowhere is left out
+  [[ -f $1/hypr/hyprland.lua && -f $1/hypr/bindings.lua ]] || { rm -rf -- "${1:?}"; die "could not save a copy of $hypr"; }
+  local file
+  while IFS= read -r -d '' file; do
+    [[ -e $1/hypr/$file ]] || { rm -rf -- "${1:?}"; die "could not copy $hypr/$file (can you read it?), so nothing was changed"; }
+  done < <(find -L "$hypr/" -type f -printf '%P\0' 2>/dev/null)
+  if [[ -f $shell_json ]]; then cp -- "$shell_json" "$1/"; fi
+  { cd "$hooks" 2>/dev/null && find . -type f | sort; } >"$1/hooks" || true
+  find "$HOME/.config/omarchy/plugins" -mindepth 1 -maxdepth 1 -printf '%f\n' 2>/dev/null | sort >"$1/plugins" || true
+  cp -- "$state/pieces" "$1/pieces" 2>/dev/null || : >"$1/pieces"
+}
+put_back() { # COPY FILE: writes through a link, and never empties the file it reads from
+  if [[ ! -f $1 || $1 -ef $2 ]]; then return 1; fi
+  cmp -s -- "$1" "$2" || cat -- "$1" >"$2"
+}
+baseline() { find "$state/baseline" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort | head -1; }
+
+# A file that only differs from the baseline in ways nobody chose gets the baseline's bytes:
+# trailing empty lines, and the empty plugin list the shell leaves behind.
+settle_bytes() {
+  local base file
+  base=$(baseline)
+  [[ -n $base ]] || return 0
+  for file in "$main" "$bindings"; do
+    local old="$base/hypr/${file##*/}"
+    [[ -f $old ]] || continue
+    if ! cmp -s "$old" "$file" && [[ "$(cat -- "$old")" == "$(cat -- "$file")" ]]; then cat -- "$old" >"$file"; fi
+  done
+  local plain='if .plugins == [] then del(.plugins) else . end'
+  if [[ -f $base/shell.json && -f $shell_json ]] && ! cmp -s "$base/shell.json" "$shell_json" &&
+    [[ "$(jq -S "$plain" "$base/shell.json")" == "$(jq -S "$plain" "$shell_json")" ]]; then
+    replace_file "$shell_json" <"$base/shell.json"
+  fi
+}
+
+# --- commands -------------------------------------------------------------------
+
+tiling_script_wins() {
+  local ours old
+  old=$(grep -nxF -- "$old_script" "$bindings" | tail -1 | cut -d: -f1)
+  ours=$(grep -nE '^-- >>> (gnome-ways:|gnome-apps )' "$bindings" | head -1 | cut -d: -f1)
+  [[ -n $old && -n $ours ]] && ((old > ours))
+}
+
+plan() { # PIECES...
+  local piece covered
+  step "Plan"
+  for piece in "$@"; do
+    if is_applied "$piece"; then info "update $piece"; else info "add $piece"; fi
+    keys_of "$piece" | sed 's/^/      /'
+  done
+  info "Files: bindings.lua and hyprland.lua (one marked block each), $modules, $share, $state"
+  covered=$(covered_binds "$@")
+  if [[ -n $covered ]]; then
+    step "Your own shortcuts that would be covered"
+    sed 's/^/  /' <<<"$covered"
+    ((replace || dry)) || ((yes == 0)) || die "add --replace-own-keys to cover them; remove or undo brings them back"
+  fi
+}
+
+apply() {
+  local piece
+  list=() # not local, like backup: the rollback runs after this function has ended
+  (($#)) || die "which piece? One of: $(known_pieces | xargs)"
+  for piece in "$@"; do
+    grep -qxF -- "$piece" <<<"$(known_pieces)" || die "unknown piece: $piece. Pieces: $(known_pieces | xargs)"
+    [[ " ${list[*]-} " == *" $piece "* ]] || list+=("$piece")
+  done
+  check_blocks
+  plan "${list[@]}"
+  if ((dry)); then printf '\nDry run: nothing changed.\n'; return; fi
+  confirm "Apply this?"
+
+  step "Saving"
+  local stamp before
+  stamp=$(date +%Y%m%dT%H%M%S.%N)
+  mkdir -p "$state/backups"
+  [[ -n $(baseline) ]] || save_to "$state/baseline/$stamp"
+  backup="$state/backups/$stamp"
+  save_to "$backup"
+  info "$backup"
+  before=$(reload_errors) || before=""
+
+  step "Installing"
+  # From here on, any failure or Ctrl+C puts the files back.
+  failed() {
+    trap - EXIT INT TERM
+    set +e
+    if [[ -d $backup/apps ]]; then GNOME_APPS_BACKUP="$backup/apps" "$apps/install.sh" --restore >/dev/null 2>&1; fi
+    rm -rf -- "$modules"
+    [[ ! -d $backup/hypr/gnome_ways ]] || cp -a -- "$backup/hypr/gnome_ways" "$modules"
+    put_back "$backup/hypr/bindings.lua" "$bindings"
+    put_back "$backup/hypr/hyprland.lua" "$main"
+    if [[ -d $share.old ]]; then rm -rf -- "$share"; mv -- "$share.old" "$share"; fi
+    rm -rf -- "$share.new"
+    cp -- "$backup/pieces" "$state/pieces"
+    [[ -s $state/pieces ]] || { rm -f -- "$state/pieces"; drop_hooks; rm -rf -- "$share"; }
+    hc reload >/dev/null 2>&1
+    echo "Failed. Your configuration is back as it was." >&2
+    exit 1
+  }
+  trap failed EXIT INT TERM
+
+  if [[ $pkg != "$share" ]]; then
+    # Swapped in whole, so the console undo command is never missing.
+    rm -rf -- "$share.new" "$share.old"
+    mkdir -p "$share.new/gnome-apps" "$share.new/pieces"
+    cp -r -- "$pkg"/{gnome-ways,hypr,hooks,tested-versions} "$share.new/"
+    [[ ! -d $pkg/pieces ]] || cp -r -- "$pkg/pieces" "$share.new/"
+    cp -r -- "$apps"/{install.sh,gnome_apps.lua,keys,plugin} "$share.new/gnome-apps/"
+    [[ ! -d $share ]] || mv -- "$share" "$share.old"
+    mv -- "$share.new" "$share"
+  fi
+  mkdir -p "$modules"
+  cp -- "$pkg"/hypr/gnome_ways/{core,settings}.lua "$modules/"
+  for piece in "${list[@]}"; do
+    if [[ $piece == apps ]]; then
+      GNOME_APPS_BACKUP="$backup/apps" "$apps/install.sh"
+    else
+      cp -- "$pkg/hypr/gnome_ways/$piece.lua" "$modules/"
+    fi
+    is_applied "$piece" || echo "$piece" >>"$state/pieces"
+  done
+  write_blocks
+  local type
+  for type in "${hook_types[@]}"; do omarchy hook install "$type" "$pkg/hooks/$hook" >/dev/null; done
+
+  local after
+  if after=$(reload_errors); then
+    [[ -z $after || $after == "$before" ]] || { echo "Hyprland reported: $after" >&2; false; }
+    info "Loaded and checked in the running session."
+  else
+    warn "Hyprland does not answer, so this was not checked. It loads at your next login."
+  fi
+  trap - EXIT INT TERM
+  rm -rf -- "$share.old"
+  step "Done"
+  info "Take one piece out:  $share/gnome-ways remove PIECE"
+  info "Take everything out: $share/gnome-ways undo"
+}
+
+drop_hooks() {
+  local type
+  for type in "${hook_types[@]}"; do rm -f -- "$hooks/$type.d/$hook"; done
+}
+
+remove() {
+  local piece=${1:-}
+  [[ -n $piece ]] || die "which piece? On now: $(applied | xargs)"
+  is_applied "$piece" || die "$piece is not on"
+  check_blocks
+  if [[ $(applied | wc -l) == 1 ]]; then undo; return; fi
+  step "Plan"
+  info "remove $piece; what its shortcuts did before works again"
+  if ((dry)); then printf '\nDry run: nothing changed.\n'; return; fi
+  confirm "Remove $piece?"
+  save_to "$state/backups/$(date +%Y%m%dT%H%M%S.%N)"
+  take_out "$piece"
+  write_blocks
+  hc reload >/dev/null 2>&1 || warn "Hyprland does not answer; this takes effect when it next loads its settings."
+  info "Removed $piece."
+}
+
+take_out() { # PIECE
+  local left
+  if [[ $1 == apps ]]; then "$apps/install.sh" --uninstall >/dev/null; else rm -f -- "$modules/$1.lua"; fi
+  left=$(applied | grep -vxF -- "$1" || true)
+  if [[ -n $left ]]; then printf '%s\n' "$left" >"$state/pieces"; else rm -f -- "$state/pieces"; fi
+}
+
+undo() {
+  local piece backup base
+  base=$(baseline)
+  check_blocks
+  step "Plan"
+  info "take out: $(applied | xargs)"
+  if ((force)); then
+    [[ -n $base ]] || die "there is no baseline to go back to"
+    info "then put $hypr and shell.json back exactly as they were on $(basename -- "$base"). Differences to now:"
+    diff -r "$base/hypr" "$hypr" | head -80 || true
+    diff "$base/shell.json" "$shell_json" | head -40 || true
+  else
+    info "your own later edits stay"
+  fi
+  if apps_is_ours && grep -qxF -- "$old_script" "$bindings"; then
+    info "Super + Space becomes the window switcher of omarchy-gnome-tiling again; Super alone does nothing"
+  fi
+  if ((dry)); then printf '\nDry run: nothing changed.\n'; return; fi
+  if ((force)); then confirm "Take everything out and drop those differences?"; else confirm "Take everything out?"; fi
+
+  backup="$state/backups/$(date +%Y%m%dT%H%M%S.%N)"
+  save_to "$backup"
+  for piece in $(applied); do take_out "$piece"; done
+  # Also when the list of pieces was lost.
+  if apps_is_ours; then "$apps/install.sh" --uninstall >/dev/null; fi
+  write_blocks
+  drop_hooks
+  rm -rf -- "$modules"
+  settle_bytes
+  if ((force)); then
+    local file
+    while IFS= read -r -d '' file; do
+      [[ -e $base/hypr/$file ]] || rm -f -- "$hypr/$file"
+    done < <(find -L "$hypr/" -type f -printf '%P\0')
+    while IFS= read -r -d '' file; do
+      mkdir -p -- "$(dirname -- "$hypr/$file")"
+      put_back "$base/hypr/$file" "$hypr/$file"
+      chmod --reference="$base/hypr/$file" -- "$hypr/$file"
+    done < <(find "$base/hypr/" -type f -printf '%P\0')
+    if [[ -f $base/shell.json ]]; then replace_file "$shell_json" <"$base/shell.json"; fi
+  fi
+  if hc reload >/dev/null 2>&1; then
+    info "Everything is out and Hyprland has reloaded."
+  else
+    info "Everything is out. Hyprland does not answer; it loads this when it next starts."
+  fi
+  if [[ -f $user_settings ]]; then info "Your own settings stay in $user_settings; nothing reads them until you install again."; fi
+  info "Copies of what was there: $state/backups"
+  rm -rf -- "$share"
+}
+
+running_versions() { # NAME<tab>VERSION
+  printf 'omarchy\t%s\n' "$(omarchy version 2>/dev/null || pacman -Q omarchy 2>/dev/null | cut -d' ' -f2)"
+  local name
+  for name in hyprland quickshell; do printf '%s\t%s\n' "$name" "$(pacman -Q "$name" 2>/dev/null | cut -d' ' -f2)"; done
+}
+
+check() {
+  local name version tested differences="" file="$pkg/tested-versions"
+  while IFS=$'\t' read -r name version; do
+    tested=$(awk -v name="$name" '$1 == name { $1 = ""; sub(/^ /, ""); print }' "$file")
+    local one same=0
+    for one in $tested; do
+      [[ $version == "$one" || $version == "$one"[-.]* ]] && same=1
+    done
+    ((same)) || differences+="$name is ${version:-unknown}, tested with ${tested// /, }"$'\n'
+  done < <(running_versions)
+  if [[ ${1:-} != --notify ]]; then
+    printf '%s' "${differences:-"All versions were tested."$'\n'}"
+    return
+  fi
+  [[ -n $differences && $(printf '%s' "$differences" | sha256sum) != "$(cat -- "$state/notified" 2>/dev/null)" ]] || return 0
+  notify-send -a gnome-ways "GNOME ways: not tested with this version yet" "${differences%$'\n'}. If a shortcut misbehaves: gnome-ways undo" || return 0
+  mkdir -p "$state"
+  printf '%s' "$differences" | sha256sum >"$state/notified"
+}
+
+status() {
+  local piece
+  step "Pieces"
+  for piece in $(known_pieces); do
+    if is_applied "$piece"; then info "on   $piece"; else info "off  $piece"; fi
+  done
+  if tiling_script_wins; then
+    warn "omarchy-gnome-tiling.sh was run after gnome-ways, so its shortcuts win. Run: gnome-ways apply $(applied | xargs)"
+  fi
+  local errors=""
+  [[ -z $(applied) ]] || errors=$(hc eval 'error("@" .. (select(2, pcall(require("hypr.gnome_ways.core").report)) or "") .. "@", 0)' 2>/dev/null | cut -s -d@ -f2 || true)
+  if [[ -n $errors ]]; then step "Pieces that did not load"; sed 's/^/  /' <<<"$errors"; fi
+  if [[ -s $state/errors.log ]]; then step "Last errors ($state/errors.log)"; tail -5 "$state/errors.log" | sed 's/^/  /'; fi
+  step "Versions"
+  check | sed 's/^/  /'
+}
+
+main() {
+  ((EUID != 0)) || die "run this as your normal user, not with sudo"
+  local words=() option_notify=""
+  while (($#)); do
+    case $1 in
+      --dry-run) dry=1 ;;
+      -y | --yes) yes=1 ;;
+      --replace-own-keys) replace=1 ;;
+      --force-baseline) force=1 ;;
+      --notify) option_notify=$1 ;;
+      -h | --help) usage; return ;;
+      -*) die "unknown option: $1 (try --help)" ;;
+      *) words+=("$1") ;;
+    esac
+    shift
+  done
+  [[ -f $main && -f $bindings ]] || die "$bindings not found: this needs Omarchy 4"
+  command -v jq >/dev/null || die "jq not found"
+  case ${words[0]:-} in
+    apply) apply "${words[@]:1}" ;;
+    remove) remove "${words[@]:1}" ;;
+    undo) undo ;;
+    status) status ;;
+    check) check $option_notify ;;
+    *) usage; [[ -z ${words[0]:-} ]] || exit 1 ;;
+  esac
+}
+
+main "$@"
+exit

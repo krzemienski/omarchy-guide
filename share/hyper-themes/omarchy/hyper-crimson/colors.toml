@@ -1,0 +1,36 @@
+# hyper-crimson: Blood red and cold steel over flat black. Generated from share/hyper-themes/palettes/hyper-crimson.toml; do not edit.
+mode = "dark"
+
+accent = "#FF2B4A"
+selection = "#570A18"
+muted = "#85767A"
+
+background = "#000000"
+dark_background = "#000000"
+darker_background = "#000000"
+lighter_background = "#1D1315"
+
+foreground = "#D8CACD"
+dark_foreground = "#827378"
+light_foreground = "#E9DDDF"
+bright_foreground = "#FFF3F4"
+
+red = "#FF3B4E"
+yellow = "#E3B84C"
+orange = "#FF8052"
+green = "#63BE7B"
+cyan = "#6FB9CC"
+blue = "#7E9FD6"
+magenta = "#E0609A"
+brown = "#A8705E"
+
+bright_red = "#FF8590"
+bright_yellow = "#FFDB8C"
+bright_green = "#9FE5AF"
+bright_cyan = "#A8E0EE"
+bright_blue = "#AEC6F2"
+bright_magenta = "#FF9CC6"
+
+# Focused windows glow in the theme's two colours; unfocused ones stay dark grey.
+hyprland_active_border = "rgba(ff2b4aee) rgba(a9bacbee) 45deg"
+hyprland_inactive_border = "rgba(333333aa)"

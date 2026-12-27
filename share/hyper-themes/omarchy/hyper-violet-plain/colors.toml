@@ -1,0 +1,36 @@
+# hyper-violet: Electric violet and cyan over flat black. Generated from share/hyper-themes/palettes/hyper-violet.toml; do not edit.
+mode = "dark"
+
+accent = "#9D6BFF"
+selection = "#2E1A5E"
+muted = "#7B768E"
+
+background = "#000000"
+dark_background = "#000000"
+darker_background = "#000000"
+lighter_background = "#17141F"
+
+foreground = "#CEC8DE"
+dark_foreground = "#787189"
+light_foreground = "#E1DCEE"
+bright_foreground = "#F6F2FF"
+
+red = "#FF4770"
+yellow = "#E8C547"
+orange = "#FF9255"
+green = "#38CC8A"
+cyan = "#22C3E6"
+blue = "#5C7CFF"
+magenta = "#C45CFF"
+brown = "#9A7B4A"
+
+bright_red = "#FF86A0"
+bright_yellow = "#FFE08A"
+bright_green = "#7DF0B8"
+bright_cyan = "#7BE9FF"
+bright_blue = "#98ABFF"
+bright_magenta = "#DFA3FF"
+
+# Focused windows glow in the theme's two colours; unfocused ones stay dark grey.
+hyprland_active_border = "rgba(9d6bffee) rgba(22d8ffee) 45deg"
+hyprland_inactive_border = "rgba(333333aa)"

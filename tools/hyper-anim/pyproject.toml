@@ -1,0 +1,30 @@
+[project]
+name = "hyper-anim"
+version = "1.0.0"
+description = "Deterministic GLSL generator for the hyper-black Omarchy theme's ten seamless background loops"
+requires-python = ">=3.11"
+dependencies = [
+    "moderngl>=5.10",
+    "glcontext>=3.0",
+    "numpy>=1.26",
+    "pillow>=10.0",
+]
+
+[tool.uv]
+package = false
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["gpu: needs a headless EGL OpenGL 4.3 context"]
+
+[tool.ruff]
+line-length = 130
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "UP"]
+ignore = ["E731"]

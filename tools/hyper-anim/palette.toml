@@ -1,0 +1,42 @@
+# hyper-black palette for the background loops.
+#
+# This is the only place the loops get their colors. Change a value, then
+# re-render (see README.md). Every key below becomes a GLSL constant named
+# C_<KEY> (for example bright_red -> C_BRIGHT_RED), converted from sRGB to
+# linear light, so shaders never hard-code a color.
+#
+# Source: Hyper 3.4.1 defaults, final values as in share/hyper-black/colors.toml.
+# Hyper has
+# no orange; #FF8A3D is the theme's confirmed orange. Blue is lifted from
+# Hyper's #0A2FC4 to #3268FC for contrast (no loop currently uses blue).
+
+[colors]
+background     = "#000000"
+foreground     = "#FFFFFF"
+cursor         = "#F81CE5"  # Hyper cursorColor rgba(248,28,229,0.8): the signature pink glow
+selection      = "#F81CE5"  # shown at 30% in the theme; listed for completeness
+border         = "#333333"
+
+black          = "#000000"
+red            = "#C51E14"
+green          = "#1DC121"
+yellow         = "#C7C329"
+blue           = "#3268FC"  # Hyper #0A2FC4 fails contrast on black
+magenta        = "#C839C5"
+cyan           = "#20C5C6"
+white          = "#C7C7C7"
+
+bright_black   = "#686868"
+bright_red     = "#FD6F6B"
+bright_green   = "#67F86F"
+bright_yellow  = "#FFFA72"
+bright_blue    = "#6A76FB"
+bright_magenta = "#FD7CFC"
+bright_cyan    = "#68FDFE"
+bright_white   = "#FFFFFF"
+
+orange         = "#FF8A3D"  # not in Hyper; the theme's orange
+cursor_green   = "#14FA50"  # terminal cursor green
+
+[alpha]
+cursor         = 0.8        # Hyper draws its cursor at 0.8 alpha; becomes A_CURSOR

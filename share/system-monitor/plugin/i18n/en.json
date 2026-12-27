@@ -1,0 +1,17 @@
+{
+  "overview": "Overview", "cpu": "Processor", "memory": "Memory", "swap": "Swap", "network": "Network", "disk": "Disks",
+  "gpu": "Graphics", "sensors": "Sensors", "temperature": "Temperature", "fan": "Fans", "frequency": "Frequency", "battery": "Battery",
+  "user": "User", "system": "System", "nice": "Low priority", "iowait": "Waiting for disk", "other": "Other",
+  "cores": "Cores", "load": "Load, 1, 5 and 15 minutes", "uptime": "Running for", "processes": "Processes", "programs": "Busiest programs",
+  "programs.memory": "Largest programs", "programs.disk": "Your programs using the disk", "programs.network": "Your programs online (TCP)",
+  "used": "Used", "cache": "Cache", "available": "Available", "pressure": "Waiting for memory", "squeezed": "Compressed swap", "of": "%1 of %2",
+  "down": "Down", "up": "Up", "total": "Since start", "gateway": "Gateway", "signal": "Signal", "address": "Address", "public": "Public address",
+  "public.ask": "Ask api.ipify.org", "public.asking": "Asking…", "public.failed": "No answer", "errors": "Errors and drops", "copied": "Copied",
+  "read": "Read", "write": "Write", "free": "%1 free", "busy": "Busy", "load.gpu": "Load", "vram": "Its memory", "power": "Power", "voltage": "Voltage", "current": "Current",
+  "asleep": "Asleep, and left asleep", "status": "State", "remaining": "Time left", "untilfull": "Until full", "health": "Health", "cycles": "Charge cycles", "devices": "Devices",
+  "Charging": "Charging", "Discharging": "On battery", "Full": "Full", "Not charging": "Not charging", "Unknown": "Unknown",
+  "nothing": "Nothing to show here", "measuring": "Measuring…", "quiet": "Quiet", "btop": "Open btop", "range.now": "4 min", "range.hour": "1 h", "range.day": "24 h",
+  "days": "%1 d %2 h", "hours": "%1 h %2 min", "minutes": "%1 min",
+  "alert": "System Monitor", "alert.cpu": "The processor has been above %1% for a while", "alert.memory": "Memory is %1% full",
+  "alert.temperature": "The processor is at %1", "alert.disk": "The disk is %1% full", "stopped": "The collector stopped"
+}

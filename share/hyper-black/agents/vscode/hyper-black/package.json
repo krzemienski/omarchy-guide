@@ -1,0 +1,22 @@
+{
+  "name": "hyper-black",
+  "displayName": "hyper-black",
+  "description": "Flat black with Hyper pink, hot red, orange and green (hyper-black palette)",
+  "version": "1.0.3990146347",
+  "publisher": "local",
+  "engines": {
+    "vscode": "^1.70.0"
+  },
+  "categories": [
+    "Themes"
+  ],
+  "contributes": {
+    "themes": [
+      {
+        "label": "hyper-black",
+        "uiTheme": "vs-dark",
+        "path": "./themes/hyper-black-color-theme.json"
+      }
+    ]
+  }
+}

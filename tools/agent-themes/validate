@@ -1,0 +1,361 @@
+#!/usr/bin/env bash
+# Validate every hyper-black agent theme file with that agent's own loader or an official schema.
+# No agent is ever given a prompt, so nothing spends API credits, and every loader runs in a
+# throwaway HOME (or HERMES_HOME / VS Code --extensions-dir) under /tmp.
+#
+# Usage: validate [KIT_DIR] [EVIDENCE_DIR]
+#   KIT_DIR       default share/hyper-black/agents
+#   EVIDENCE_DIR  default out/ here
+#   AGENT_THEME_SCHEMAS  folder with the official schemas; without it those checks are skipped
+# Exit status: 0 when every check passes, 1 otherwise. summary.txt lists one line per check.
+set -euo pipefail
+
+TOOL_DIR=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
+GUIDE=$(readlink -f "$TOOL_DIR/../..")
+KIT=$(readlink -f "${1:-$GUIDE/share/hyper-black/agents}")
+EVIDENCE=${2:-$TOOL_DIR/out}; mkdir -p "$EVIDENCE"
+SCHEMAS=${AGENT_THEME_SCHEMAS:-$HOME/plans/reports/agent-theme-schemas}
+AIDER_PYTHON=${AIDER_PYTHON:-$HOME/.local/share/uv/tools/aider-chat/bin/python}
+CLAUDE_BIN=${CLAUDE_BIN:-/usr/lib/claude-code/claude}
+CHECKS=(python3 -I "$TOOL_DIR/checks.py")
+THEME=hyper-black
+
+# Hyper pink, the accent, as a truecolor SGR fragment; and the two colors OMP's built-in
+# dark theme draws status-line segments with, which show up only when OMP fell back.
+PINK_FG='38;2;248;28;229'
+ORANGE_FG='38;2;255;138;61'
+OMP_FALLBACK='215;135;175|254;188;56'
+
+WORK=$(mktemp -d /tmp/hyper-black-validate.XXXXXX)
+trap 'rm -rf "$WORK"' EXIT
+mkdir -p "$EVIDENCE"
+SUMMARY="$EVIDENCE/summary.txt"
+failures=0
+
+{
+  echo "hyper-black agent theme validation"
+  echo "date:     $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+  echo "kit:      $KIT"
+  echo "schemas:  $SCHEMAS"
+  echo
+} >"$SUMMARY"
+
+record() { # agent check PASS|FAIL|SKIP detail
+  printf '%-9s %-34s %-4s %s\n' "$1" "$2" "$3" "$4" | tee -a "$SUMMARY"
+  if [[ $3 == FAIL ]]; then failures=$((failures + 1)); fi
+}
+
+# run LOG CMD...: append the command and its output to LOG; return its status.
+run() {
+  local log=$1 status=0
+  shift
+  printf '\n$ %s\n' "$*" >>"$log"
+  "$@" >>"$log" 2>&1 || status=$?
+  printf '[exit %d]\n' "$status" >>"$log"
+  return "$status"
+}
+
+# A fresh HOME with nothing from the caller's environment but PATH and a truecolor terminal.
+sandbox_env() {
+  local home=$1
+  shift
+  env -i PATH=/usr/bin:/bin HOME="$home" TERM=xterm-256color COLORTERM=truecolor LANG=C.UTF-8 "$@"
+}
+
+gate() { # pace heavy commands on a busy host when the ak gate is available
+  if command -v ak >/dev/null 2>&1; then ak host gate --max-wait 5m -- "$@"; else "$@"; fi
+}
+
+schema_check() { # agent label schema file log
+  if run "$5" "${CHECKS[@]}" schema "$3" "$4"; then
+    record "$1" "$2" PASS "$(tail -n 2 "$5" | head -n 1)"
+  else
+    record "$1" "$2" FAIL "see $(basename "$5")"
+  fi
+}
+
+check_determinism() {
+  local log="$EVIDENCE/determinism.log" a="$WORK/build-a" b="$WORK/build-b"
+  : >"$log"
+  local ok=true agent
+  if run "$log" python3 -I "$TOOL_DIR/kit.py" --out "$a" && run "$log" python3 -I "$TOOL_DIR/kit.py" --out "$b" &&
+    run "$log" diff -r "$a" "$b"; then
+    # The kit folder also holds README.md, install.sh and previews/, so compare agent folders only.
+    for agent in "$a"/*/; do
+      agent=$(basename "$agent")
+      run "$log" diff -r "$a/$agent" "$KIT/$agent" || ok=false
+    done
+  else
+    ok=false
+  fi
+  if $ok; then
+    (cd "$a" && find . -type f -print0 | sort -z | xargs -0 sha256sum) >>"$log"
+    record kit "two fresh runs identical to kit" PASS "sha256 list in determinism.log"
+  else
+    record kit "two fresh runs identical to kit" FAIL "see determinism.log"
+  fi
+}
+
+check_omp() {
+  local log="$EVIDENCE/omp.log" file="$KIT/omp/$THEME.json" home
+  : >"$log"
+  schema_check omp "derived schema (66 required)" "$SCHEMAS/omp-theme.schema.derived.json" "$file" "$log"
+  if run "$log" "${CHECKS[@]}" omp-pi-parity "$file" "$KIT/pi/$THEME.json"; then
+    record omp "pi tokens identical to pi file" PASS "$(grep -m1 'pi tokens compared' "$log")"
+  else
+    record omp "pi tokens identical to pi file" FAIL "see omp.log"
+  fi
+  if ! command -v omp >/dev/null 2>&1; then
+    record omp "omp gallery fingerprint" SKIP "omp not installed"
+    return
+  fi
+  # gallery_run NAME THEME_FILE: render every status-line segment with THEME_FILE as hyper-black.
+  gallery_run() {
+    home="$WORK/omp-$1"
+    mkdir -p "$home/.omp/agent/themes"
+    cp "$2" "$home/.omp/agent/themes/$THEME.json"
+    printf 'theme:\n  dark: %s\n  light: %s\n' "$THEME" "$THEME" >"$home/.omp/agent/config.yml"
+    printf '\n$ omp gallery --surface segment -w 100   (HOME=%s, theme file %s)\n' "$home" "$2" >>"$log"
+    (cd "$home" && sandbox_env "$home" timeout 60 omp gallery --surface segment -w 100) \
+      >"$EVIDENCE/omp-gallery-$1.ansi" 2>>"$log"
+  }
+  run "$log" omp --version || true
+  gallery_run theme "$file"
+  # Control: pi's format lacks 15 OMP tokens, so OMP falls back to its dark theme without a word.
+  gallery_run control "$KIT/pi/$THEME.json"
+  local hits fallback control_fallback
+  hits=$(grep -c "$PINK_FG" "$EVIDENCE/omp-gallery-theme.ansi" || true)
+  fallback=$(grep -cE "$OMP_FALLBACK" "$EVIDENCE/omp-gallery-theme.ansi" || true)
+  control_fallback=$(grep -cE "$OMP_FALLBACK" "$EVIDENCE/omp-gallery-control.ansi" || true)
+  {
+    echo "theme run:   lines with Hyper pink $PINK_FG: $hits; lines with dark-theme colors ($OMP_FALLBACK): $fallback"
+    echo "theme run:   orange statusLineCost $ORANGE_FG present: $(grep -q "$ORANGE_FG" "$EVIDENCE/omp-gallery-theme.ansi" && echo yes || echo no)"
+    echo "control run: lines with dark-theme colors: $control_fallback (pi-format file, expected to fall back)"
+    echo "truecolor foregrounds in the theme run (count rgb):"
+    grep -o '38;2;[0-9]*;[0-9]*;[0-9]*' "$EVIDENCE/omp-gallery-theme.ansi" | sort | uniq -c | sort -rn
+  } >>"$log"
+  if ((hits > 0 && fallback == 0 && control_fallback > 0)) && grep -q "$ORANGE_FG" "$EVIDENCE/omp-gallery-theme.ansi"; then
+    record omp "omp gallery fingerprint" PASS "pink on $hits lines, no dark fallback; control fell back"
+  else
+    record omp "omp gallery fingerprint" FAIL "pink $hits, fallback $fallback, control $control_fallback"
+  fi
+}
+
+check_pi() {
+  local log="$EVIDENCE/pi.log" file="$KIT/pi/$THEME.json"
+  : >"$log"
+  schema_check pi "pi.dev schema (strict)" "$SCHEMAS/pi-theme.schema.json" "$file" "$log"
+  if ! command -v pi >/dev/null 2>&1; then
+    record pi "pi dry start" SKIP "pi not installed"
+    return
+  fi
+  # pi_start NAME ARGS...: start pi for 8 s in a throwaway HOME (no models, so no request can go out).
+  pi_start() {
+    local name=$1 home="$WORK/pi-$1"
+    shift
+    mkdir -p "$home"
+    printf '\n$ script -qec "timeout 8 pi %s" /dev/null   (HOME=%s)\n' "$*" "$home" >>"$log"
+    (cd "$home" && sandbox_env "$home" script -qec "timeout 8 pi $*" /dev/null) \
+      >"$EVIDENCE/pi-start-$name.ansi" 2>&1 || true
+  }
+  run "$log" pi --version || true
+  pi_start theme --theme "$file" --use-theme "$THEME"
+  pi_start control
+  cp "$KIT/omp/$THEME.json" "$WORK/omp-as-pi.json"
+  pi_start reject-omp --theme "$WORK/omp-as-pi.json" --use-theme "$THEME"
+  local errors theme_marks control_marks reject
+  errors=$(grep -ciE 'invalid theme|failed to load theme' "$EVIDENCE/pi-start-theme.ansi" || true)
+  # #C7C329 warning and #282828 borderMuted come from the theme; pi's own dark theme uses neither.
+  theme_marks=$(grep -cE '38;2;199;195;41|38;2;40;40;40' "$EVIDENCE/pi-start-theme.ansi" || true)
+  control_marks=$(grep -cE '38;2;199;195;41|38;2;40;40;40' "$EVIDENCE/pi-start-control.ansi" || true)
+  reject=$(grep -ciE 'invalid theme' "$EVIDENCE/pi-start-reject-omp.ansi" || true)
+  {
+    echo "theme run:   load errors $errors; lines with theme colors #C7C329/#282828: $theme_marks"
+    echo "control run: lines with those colors under pi's default theme: $control_marks"
+    echo "OMP file given to pi: 'Invalid theme' lines: $reject (pi rejects OMP's extra tokens)"
+    grep -aiE 'invalid theme|additional properties' "$EVIDENCE/pi-start-reject-omp.ansi" | head -n 3 | tr -d '\033' || true
+  } >>"$log"
+  if ((errors == 0 && theme_marks > 0 && control_marks == 0 && reject > 0)); then
+    record pi "pi dry start" PASS "loaded, theme colors drawn; control differs; OMP file rejected"
+  else
+    record pi "pi dry start" FAIL "errors $errors, marks $theme_marks, control $control_marks, reject $reject"
+  fi
+}
+
+check_claude() {
+  local log="$EVIDENCE/claude.log" file="$KIT/claude/$THEME.json"
+  : >"$log"
+  schema_check claude "strict schema (73 tokens)" "$SCHEMAS/claude-theme.schema.third-party.json" "$file" "$log"
+  if [[ ! -f $CLAUDE_BIN ]]; then
+    record claude "token names in claude binary" SKIP "$CLAUDE_BIN not found"
+    return
+  fi
+  # One fixed-string search per name. The compiled bundle packs names between other word characters,
+  # so -w would miss them; a misspelled or renamed token still fails a plain substring search.
+  local token missing="" total=0
+  while IFS= read -r token; do
+    total=$((total + 1))
+    LC_ALL=C grep -a -q -F -- "$token" "$CLAUDE_BIN" || missing+="$token "
+  done < <(jq -r '.overrides | keys[]' "$file")
+  # Negative control: a made-up token must not be found, or the search proves nothing.
+  local control=absent
+  LC_ALL=C grep -a -q -F -- hyperBlackNoSuchToken "$CLAUDE_BIN" && control=found
+  {
+    printf '\n$ for each override name: grep -a -q -F -- NAME %s\n' "$CLAUDE_BIN"
+    echo "override tokens: $total; missing from the binary: ${missing:-none}"
+    echo "control token hyperBlackNoSuchToken: $control"
+  } >>"$log"
+  if [[ -z $missing && $control == absent ]]; then
+    record claude "token names in claude binary" PASS "all $total override names found; made-up control absent"
+  else
+    record claude "token names in claude binary" FAIL "missing: $missing"
+  fi
+}
+
+check_opencode() {
+  local log="$EVIDENCE/opencode.log"
+  : >"$log"
+  schema_check opencode "opencode.ai/v2/theme.json" "$SCHEMAS/opencode-v2-theme.schema.json" "$KIT/opencode/$THEME.json" "$log"
+}
+
+check_gemini_qwen() {
+  local log="$EVIDENCE/gemini-qwen.log" name
+  : >"$log"
+  schema_check gemini "settings schema CustomTheme" "$SCHEMAS/gemini/gemini-CustomTheme.schema-fragment.json" "$KIT/gemini/$THEME.json" "$log"
+  name=$(jq -r .name "$KIT/gemini/$THEME.json")
+  if run "$log" cmp "$KIT/gemini/$THEME.json" "$KIT/qwen/$THEME.json" && ((${#name} <= 50)) &&
+    jq -e 'has("Background") and has("Foreground") and has("LightBlue") and has("AccentBlue") and has("AccentPurple")
+      and has("AccentCyan") and has("AccentGreen") and has("AccentYellow") and has("AccentRed") and has("Comment")
+      and has("Gray") and (has("text") or has("ui") or has("status") | not)' "$KIT/qwen/$THEME.json" >>"$log"; then
+    record qwen "same file; 11 base keys; no nested text" PASS "name '$name' (${#name} chars)"
+  else
+    record qwen "same file; 11 base keys; no nested text" FAIL "see gemini-qwen.log"
+  fi
+}
+
+check_hermes() {
+  local log="$EVIDENCE/hermes.log" file="$KIT/hermes/$THEME.yaml" home="$WORK/hermes"
+  : >"$log"
+  # Omarchy's own gate before it publishes a skin (omarchy-theme-set-hermes skin_is_well_formed).
+  if (($(LC_ALL=C tr -d ' -~\n' <"$file" | wc -c) == 0)) &&
+    awk -v name="name: $THEME" '
+      bad { next }
+      /^#/ || /^[[:space:]]*$/ { next }
+      !seen_name { if ($0 == name) seen_name = 1; else bad = 1; next }
+      !seen_colors {
+        if ($0 == "colors:") seen_colors = 1
+        else if (!seen_description && $0 ~ /^description: [A-Za-z0-9 ,.()-]{0,200}$/) seen_description = 1
+        else bad = 1
+        next
+      }
+      /^  [a-z_]{1,64}: "#[0-9a-fA-F]{6}"$/ { colors++; next }
+      { bad = 1 }
+      END { exit (bad || !seen_colors || colors == 0) }
+    ' "$file"; then
+    record hermes "Omarchy skin_is_well_formed" PASS "$(grep -c '^  [a-z_]*: "#' "$file") color keys, ASCII only"
+  else
+    record hermes "Omarchy skin_is_well_formed" FAIL "file fails Omarchy's skin check"
+  fi
+  if ! command -v hermes >/dev/null 2>&1; then
+    record hermes "hermes skin list" SKIP "hermes not installed"
+    return
+  fi
+  mkdir -p "$home/skins"
+  cp "$file" "$home/skins/"
+  if run "$log" env HERMES_HOME="$home" timeout 90 hermes skin list && grep -qE "^[ *]+$THEME +user " "$log"; then
+    record hermes "hermes skin list" PASS "$(grep -E "^[ *]+$THEME +user " "$log" | sed 's/  */ /g')"
+  else
+    record hermes "hermes skin list" FAIL "not listed as a user skin; see hermes.log"
+  fi
+}
+
+check_codex() {
+  local log="$EVIDENCE/codex.log" file="$KIT/codex/$THEME.tmTheme" bat_dir="$WORK/bat"
+  : >"$log"
+  if run "$log" "${CHECKS[@]}" tmtheme "$file"; then
+    record codex "plist + syntect rules + diff bg" PASS "$(grep -m1 '^diff backgrounds' "$log")"
+  else
+    record codex "plist + syntect rules + diff bg" FAIL "see codex.log"
+  fi
+  if ! command -v bat >/dev/null 2>&1; then
+    record codex "bat (syntect) loads the theme" SKIP "bat not installed"
+    return
+  fi
+  mkdir -p "$bat_dir/src/themes" "$bat_dir/cache" "$bat_dir/home"
+  cp "$file" "$bat_dir/src/themes/"
+  printf '// a comment\nconst word = "hyper";\n' >"$bat_dir/sample.js"
+  run "$log" bat --version || true
+  local loaded=false listed=false painted=false
+  if run "$log" sandbox_env "$bat_dir/home" bat cache --build --source "$bat_dir/src" --target "$bat_dir/cache" &&
+    ! grep -q '^Failed to load' "$log"; then
+    loaded=true
+  fi
+  if run "$log" sandbox_env "$bat_dir/home" env BAT_CACHE_PATH="$bat_dir/cache" bat --list-themes --color never &&
+    grep -qx "$THEME" "$log"; then
+    listed=true
+  fi
+  # The comment must come out in the theme's comment color #686868 through syntect.
+  if sandbox_env "$bat_dir/home" env BAT_CACHE_PATH="$bat_dir/cache" bat --theme "$THEME" --color always \
+    --style plain --paging never "$bat_dir/sample.js" >"$bat_dir/sample.ansi" 2>>"$log" &&
+    grep -q '38;2;104;104;104' "$bat_dir/sample.ansi"; then
+    painted=true
+  fi
+  echo "cache loaded: $loaded; listed: $listed; sample comment in #686868: $painted" >>"$log"
+  if $loaded && $listed && $painted; then
+    record codex "bat (syntect) loads the theme" PASS "cache built, listed, comment painted #686868"
+  else
+    record codex "bat (syntect) loads the theme" FAIL "loaded $loaded, listed $listed, painted $painted"
+  fi
+}
+
+check_aider() {
+  local log="$EVIDENCE/aider.log" file="$KIT/aider/$THEME.aider.conf.yml"
+  : >"$log"
+  if [[ ! -x $AIDER_PYTHON ]]; then
+    record aider "aider color + code-theme check" SKIP "aider's python not found at $AIDER_PYTHON"
+    return
+  fi
+  if run "$log" "$AIDER_PYTHON" -I "$SCHEMAS/validators/aider-colors-check.py" "$file"; then
+    record aider "aider color + code-theme check" PASS "9 colors parse with rich; fruity is a Pygments style"
+  else
+    record aider "aider color + code-theme check" FAIL "see aider.log"
+  fi
+}
+
+check_vscode() {
+  local log="$EVIDENCE/vscode.log" dir="$WORK/vscode" version
+  : >"$log"
+  version=$(jq -r .version "$KIT/vscode/$THEME/package.json")
+  if ! command -v code >/dev/null 2>&1; then
+    record vscode "vsix installs in sandbox VS Code" SKIP "code not installed"
+    return
+  fi
+  mkdir -p "$dir/home"
+  if run "$log" gate env -i PATH=/usr/bin:/bin HOME="$dir/home" timeout 180 code --extensions-dir "$dir/ext" \
+    --user-data-dir "$dir/data" --install-extension "$KIT/vscode/$THEME.vsix" &&
+    run "$log" env -i PATH=/usr/bin:/bin HOME="$dir/home" timeout 120 code --extensions-dir "$dir/ext" \
+      --user-data-dir "$dir/data" --list-extensions --show-versions &&
+    grep -qx "local.$THEME@$version" "$log"; then
+    record vscode "vsix installs in sandbox VS Code" PASS "listed as local.$THEME@$version"
+  else
+    record vscode "vsix installs in sandbox VS Code" FAIL "see vscode.log"
+  fi
+}
+
+check_determinism
+check_omp
+check_pi
+check_claude
+check_opencode
+check_gemini_qwen
+check_hermes
+check_codex
+check_aider
+check_vscode
+"${CHECKS[@]}" hexes "$KIT"/{omp,pi,claude,opencode,gemini}/"$THEME.json" "$KIT/hermes/$THEME.yaml" \
+  "$KIT/codex/$THEME.tmTheme" "$KIT/aider/$THEME.aider.conf.yml" \
+  "$KIT/vscode/$THEME/themes/$THEME-color-theme.json" >"$EVIDENCE/colors-used.txt"
+
+echo >>"$SUMMARY"
+echo "failures: $failures" | tee -a "$SUMMARY"
+((failures == 0))

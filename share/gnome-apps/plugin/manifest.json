@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "gnomeways.apps",
+  "name": "GNOME Apps",
+  "version": "1.1.0",
+  "description": "GNOME-style application switcher and overview with search",
+  "kinds": ["menu"],
+  "keepLoaded": true,
+  "entryPoints": { "menu": "Main.qml" }
+}

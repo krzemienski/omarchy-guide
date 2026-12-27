@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Regression checks for the installer review (2026-12-23), all in a throwaway HOME.
+set -uo pipefail
+S=$(readlink -f "$(dirname "$(readlink -f "$0")")/../../share")
+T=$(mktemp -d /tmp/review-fixes.XXXXXX); trap 'rm -rf "$T"' EXIT
+REAL=$HOME; bad=0
+ok() { if "${@:2}"; then echo "PASS $1"; else echo "FAIL $1"; bad=1; fi; }
+run() { env -i HOME="$H" PATH="${EXTRA:+$EXTRA:}/usr/bin:/bin:$REAL/.local/bin" TERM=dumb LANG=C.UTF-8 bash "$@" >"$T/out" 2>&1; }
+light() { mkdir -p "$1"; cp -r "$S"/hyper-black/{*.toml,*.conf,*.ini,*.json,install.sh} "$1/"; }
+H=$T/h1; light "$T/src"; light "$T/mine"; echo keep >"$T/mine/NOTES.txt"
+mkdir -p "$H/.config/omarchy/themes"; ln -s "$T/mine" "$H/.config/omarchy/themes/hyper-black"
+run "$T/src/install.sh"; rc=$?
+ok "a linked theme folder is refused and untouched" test "$rc" = 1 -a -f "$T/mine/NOTES.txt"
+H=$T/h2; D=$H/.config/omarchy/themes/hyper-black; mkdir -p "$D/.git"; run "$T/src/install.sh"
+ok "an earlier clone's .git is cleared, terminal files installed" test ! -e "$D/.git" -a -f "$D/ghostty.conf"
+H=$T/h3; mkdir -p "$H"/{.claude,.pi/agent,.config/opencode,.gemini,.qwen,.codex,.omp/agent}
+echo '{"theme":"auto","x":1}' >"$H/.claude/settings.json"; echo '{"theme":"omarchy-system"}' >"$H/.pi/agent/settings.json"
+echo '{"theme":{"name":"system"}}' >"$H/.config/opencode/cli.json"; echo '{"ui":{"theme":"GitHub"}}' >"$H/.gemini/settings.json"
+printf 'model = "x"\n[tui]\ntheme = "zenburn"\n' >"$H/.codex/config.toml"
+printf 'dark-mode: false\ncode-theme: monokai\nmodel: y\n' >"$H/.aider.conf.yml"
+files=(.claude/settings.json .pi/agent/settings.json .config/opencode/cli.json .gemini/settings.json)
+norm() { for f in "${files[@]}"; do jq -cS . "$H/$f"; done; cat "$H/.codex/config.toml"; yq -r '.["dark-mode"],.["code-theme"],.model' "$H/.aider.conf.yml"; env -i HOME="$H" PATH=/usr/bin:/bin omp config get theme.dark; }
+before=$(norm); run "$S/hyper-black/agents/install.sh" --activate --only omp,pi,claude,opencode,gemini,qwen,codex,aider
+ok "activate selects the theme" grep -q custom:hyper-black "$H/.claude/settings.json"; mid=$(norm)
+run "$S/hyper-black/agents/install.sh" --uninstall --activate --only omp,pi,claude,opencode,gemini,qwen,codex,aider; cp "$T/out" /tmp/uninst.out
+after=$(norm); [[ $before == "$after" ]] || diff <(echo "$before") <(echo "$after")
+ok "uninstall puts every earlier setting back" test "$before" = "$after" -a "$before" != "$mid"
+ok "both backups of one file survive the same second" test "$(find "$H/.claude" -name 'settings.json.*backup*' | wc -l)" = 2
+ok "one backup holds the original" grep -rq '"auto"' "$H/.claude" --include='*backup*'
+H=$T/h4; mkdir -p "$H/.claude" "$T/bin"; echo '{"theme":"auto"}' >"$H/.claude/settings.json"
+printf '#!/bin/bash\n[[ "$*" == *backup* ]] && exit 1\nexec /usr/bin/cp "$@"\n' >"$T/bin/cp"; chmod +x "$T/bin/cp"
+EXTRA=$T/bin run "$S/hyper-black/agents/install.sh" --activate --only claude; rc=$?
+ok "a failed backup stops the edit and is reported" test "$rc" = 1 -a "$(jq -r .theme "$H/.claude/settings.json")" = auto
+H=$T/h5; mkdir -p "$H"; A=$REAL/.local/share/appimages/ak-gui/AgentKit.AppImage
+run "$S/appimage/appimage-install" "$A"; m=$(find "$H" -name .manifest); echo v >"$H/victim.desktop"
+echo "$H/.local/share/applications/../../../victim.desktop" >>"$m"; run "$S/appimage/appimage-install" "$A"
+ok "a damaged manifest cannot delete other files" test -f "$H/victim.desktop" -a -n "$m"
+exit $bad

@@ -1,0 +1,36 @@
+# hyper-lagoon: Deep-sea teal and coral over flat black. Generated from share/hyper-themes/palettes/hyper-lagoon.toml; do not edit.
+mode = "dark"
+
+accent = "#17E9C4"
+selection = "#07463C"
+muted = "#6B8079"
+
+background = "#000000"
+dark_background = "#000000"
+darker_background = "#000000"
+lighter_background = "#111B19"
+
+foreground = "#C0D8D2"
+dark_foreground = "#677E77"
+light_foreground = "#D7E9E4"
+bright_foreground = "#EEFFFB"
+
+red = "#FF5D5D"
+yellow = "#E6CC55"
+orange = "#FF9466"
+green = "#3FD68B"
+cyan = "#1FCFC8"
+blue = "#4F9BF5"
+magenta = "#D47BD8"
+brown = "#A08850"
+
+bright_red = "#FF9389"
+bright_yellow = "#FFE88C"
+bright_green = "#8AF5BC"
+bright_cyan = "#7DF5E6"
+bright_blue = "#92C2FF"
+bright_magenta = "#F0AEF2"
+
+# Focused windows glow in the theme's two colours; unfocused ones stay dark grey.
+hyprland_active_border = "rgba(17e9c4ee) rgba(ff7f6bee) 45deg"
+hyprland_inactive_border = "rgba(333333aa)"

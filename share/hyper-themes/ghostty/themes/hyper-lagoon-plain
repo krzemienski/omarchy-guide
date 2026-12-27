@@ -1,0 +1,24 @@
+# Hyper Lagoon (plain): Deep-sea teal and coral over flat black. Generated; do not edit.
+background = #000000
+foreground = #EEFFFB
+cursor-color = #17E9C4
+cursor-text = #000000
+selection-background = #07463C
+selection-foreground = #EEFFFB
+
+palette = 0=#000000
+palette = 1=#FF5D5D
+palette = 2=#3FD68B
+palette = 3=#E6CC55
+palette = 4=#4F9BF5
+palette = 5=#D47BD8
+palette = 6=#1FCFC8
+palette = 7=#C0D8D2
+palette = 8=#6B8079
+palette = 9=#FF9389
+palette = 10=#8AF5BC
+palette = 11=#FFE88C
+palette = 12=#92C2FF
+palette = 13=#F0AEF2
+palette = 14=#7DF5E6
+palette = 15=#EEFFFB

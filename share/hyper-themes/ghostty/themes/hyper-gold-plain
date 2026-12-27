@@ -1,0 +1,24 @@
+# Hyper Gold (plain): Gold and bronze over flat black. Generated; do not edit.
+background = #000000
+foreground = #FFF9E8
+cursor-color = #FFC629
+cursor-text = #000000
+selection-background = #4A3705
+selection-foreground = #FFF9E8
+
+palette = 0=#000000
+palette = 1=#FF5A47
+palette = 2=#8FC24A
+palette = 3=#F2C230
+palette = 4=#6C93F2
+palette = 5=#D973B0
+palette = 6=#4DBBA6
+palette = 7=#D9D0B8
+palette = 8=#827A66
+palette = 9=#FF8F80
+palette = 10=#C0E882
+palette = 11=#FFE27A
+palette = 12=#A3BDFF
+palette = 13=#F2A6D4
+palette = 14=#8CE5D2
+palette = 15=#FFF9E8

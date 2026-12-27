@@ -1,0 +1,36 @@
+# hyper-mono: White and silver over flat black. Generated from share/hyper-themes/palettes/hyper-mono.toml; do not edit.
+mode = "dark"
+
+accent = "#F5F5F5"
+selection = "#3A3D42"
+muted = "#7B7D82"
+
+background = "#000000"
+dark_background = "#000000"
+darker_background = "#000000"
+lighter_background = "#18191B"
+
+foreground = "#CFD0D3"
+dark_foreground = "#777A80"
+light_foreground = "#E2E3E5"
+bright_foreground = "#FFFFFF"
+
+red = "#E8686A"
+yellow = "#D6BE7C"
+orange = "#D99A6C"
+green = "#86B98A"
+cyan = "#84B9C2"
+blue = "#8AA3D1"
+magenta = "#B897C9"
+brown = "#9C8468"
+
+bright_red = "#F49A9A"
+bright_yellow = "#EBD9A4"
+bright_green = "#AFDDB2"
+bright_cyan = "#AEDDE5"
+bright_blue = "#B3C7EE"
+bright_magenta = "#D9BDE6"
+
+# Focused windows glow in the theme's two colours; unfocused ones stay dark grey.
+hyprland_active_border = "rgba(f5f5f5ee) rgba(9aa3afee) 45deg"
+hyprland_inactive_border = "rgba(333333aa)"

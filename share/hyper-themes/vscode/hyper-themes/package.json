@@ -1,0 +1,67 @@
+{
+  "name": "hyper-themes",
+  "displayName": "Hyper Themes",
+  "description": "Ten flat-black colour themes: Hyper Black, Ember, Phosphor, Violet, Cobalt, Gold, Crimson, Ice, Mono and Lagoon",
+  "version": "1.0.2390392268",
+  "publisher": "local",
+  "engines": {
+    "vscode": "^1.70.0"
+  },
+  "categories": [
+    "Themes"
+  ],
+  "contributes": {
+    "themes": [
+      {
+        "label": "Hyper Black",
+        "uiTheme": "vs-dark",
+        "path": "./themes/hyper-black-color-theme.json"
+      },
+      {
+        "label": "Hyper Ember",
+        "uiTheme": "vs-dark",
+        "path": "./themes/hyper-ember-color-theme.json"
+      },
+      {
+        "label": "Hyper Phosphor",
+        "uiTheme": "vs-dark",
+        "path": "./themes/hyper-phosphor-color-theme.json"
+      },
+      {
+        "label": "Hyper Violet",
+        "uiTheme": "vs-dark",
+        "path": "./themes/hyper-violet-color-theme.json"
+      },
+      {
+        "label": "Hyper Cobalt",
+        "uiTheme": "vs-dark",
+        "path": "./themes/hyper-cobalt-color-theme.json"
+      },
+      {
+        "label": "Hyper Gold",
+        "uiTheme": "vs-dark",
+        "path": "./themes/hyper-gold-color-theme.json"
+      },
+      {
+        "label": "Hyper Crimson",
+        "uiTheme": "vs-dark",
+        "path": "./themes/hyper-crimson-color-theme.json"
+      },
+      {
+        "label": "Hyper Ice",
+        "uiTheme": "vs-dark",
+        "path": "./themes/hyper-ice-color-theme.json"
+      },
+      {
+        "label": "Hyper Mono",
+        "uiTheme": "vs-dark",
+        "path": "./themes/hyper-mono-color-theme.json"
+      },
+      {
+        "label": "Hyper Lagoon",
+        "uiTheme": "vs-dark",
+        "path": "./themes/hyper-lagoon-color-theme.json"
+      }
+    ]
+  }
+}

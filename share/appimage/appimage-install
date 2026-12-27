@@ -1,0 +1,440 @@
+#!/bin/bash
+
+# appimage-install: install an AppImage as a launcher app for the current user.
+#
+# Generalizes Omarchy's own AppImage installer for T3 Code
+# (/usr/share/omarchy/bin/omarchy-install-t3code-app): the AppImage is kept as
+# one file in its own folder, its own desktop entry and icons are lifted out of
+# it with --appimage-extract, and the entry's Exec and TryExec point at it.
+# Everything goes under ~/.local/share, so no root is needed.
+
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+Usage: appimage-install [options] <file.AppImage>
+       appimage-install --check <file.AppImage>
+
+Copies the AppImage to ~/.local/share/appimages/<id>/<Name>.AppImage and adds
+its own launcher entry and icons, so it shows in the Omarchy app launcher.
+The original file is only read, never moved or changed. Re-running replaces
+an earlier install of the same id cleanly.
+
+Options:
+  --check            Print the runtime type and whether it can mount here.
+                     Installs nothing.
+  --extract-and-run  If the AppImage cannot mount here (an old runtime that
+                     needs libfuse2, and the fuse2 package is missing), install
+                     it anyway and launch it with --appimage-extract-and-run.
+                     Without this flag the installer stops and prints the
+                     package command, which is the better fix.
+  --wayland          Add --ozone-platform-hint=auto to the launch command, for
+                     Electron apps older than Electron 28, which ignore the
+                     ELECTRON_OZONE_PLATFORM_HINT that Omarchy sets.
+  --id ID            Desktop id, folder and icon name (default: the name of the
+                     AppImage's own .desktop file).
+  --force            Replace a launcher or icon of the same name that was not
+                     made by appimage-install.
+  -h, --help         Show this help.
+
+Remove an install with: appimage-remove <id>
+EOF
+}
+
+data_home=${XDG_DATA_HOME:-$HOME/.local/share}
+APPS_ROOT="$data_home/appimages"
+APPLICATIONS_DIR="$data_home/applications"
+ICON_DIR="$data_home/icons/hicolor"
+HICOLOR_INDEX=/usr/share/icons/hicolor/index.theme
+
+die() {
+  echo "appimage-install: $*" >&2
+  exit 1
+}
+
+check_only=0 extract_and_run=0 wayland=0 force=0 id="" src=""
+while (($#)); do
+  case $1 in
+  --check) check_only=1 ;;
+  --extract-and-run) extract_and_run=1 ;;
+  --wayland) wayland=1 ;;
+  --force) force=1 ;;
+  --id)
+    (($# >= 2)) || die "--id needs a value"
+    id=$2
+    shift
+    ;;
+  --id=*) id=${1#--id=} ;;
+  -h | --help)
+    usage
+    exit 0
+    ;;
+  -*) die "unknown option: $1 (see --help)" ;;
+  *)
+    [[ -z $src ]] || die "give one AppImage at a time"
+    src=$1
+    ;;
+  esac
+  shift
+done
+
+[[ -n $src ]] || {
+  usage >&2
+  exit 1
+}
+[[ -f $src && -r $src ]] || die "not a readable file: $src"
+src=$(realpath -- "$src")
+
+# --- What kind of file is it? (read from its bytes, not its name) -----------
+
+[[ $(od -An -tx1 -N4 -- "$src" | tr -d ' \n') == 7f454c46 ]] || die "not an AppImage (no ELF header): $src"
+case $(od -An -tx1 -j8 -N3 -- "$src" | tr -d ' \n') in
+414902) ;;
+414901) die "type 1 AppImages (2016 and older) are not supported: $src" ;;
+*) die "not an AppImage (no AppImage marker at byte 8): $src" ;;
+esac
+
+case $(uname -m) in
+x86_64) host_machine=62 ;;
+aarch64) host_machine=183 ;;
+*) host_machine="" ;;
+esac
+file_machine=$(od -An -tu2 -j18 -N2 -- "$src" | tr -d ' \n')
+if [[ -n $host_machine && $file_machine != "$host_machine" ]]; then
+  die "this AppImage is built for another CPU (ELF machine $file_machine, this host is $(uname -m))"
+fi
+
+# The runtime at the front of the file is the AppImage's own code. It runs on a
+# copy, with only its --appimage-* options and no display, so nothing it starts
+# by mistake can open a window, and no inherited AppImage variables change it.
+work=$(mktemp -d "${TMPDIR:-/tmp}/appimage-install.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+cp -- "$src" "$work/app.AppImage"
+chmod 755 "$work/app.AppImage"
+root="$work/squashfs-root"
+
+runtime() {
+  (cd "$work" && env -u WAYLAND_DISPLAY -u DISPLAY -u APPIMAGE_EXTRACT_AND_RUN -u NO_CLEANUP \
+    -u TARGET_APPIMAGE timeout 120 ./app.AppImage "$@")
+}
+
+offset=$(runtime --appimage-offset 2>/dev/null || true)
+[[ $offset =~ ^[0-9]+$ ]] || die "the AppImage runtime did not report its size (--appimage-offset)"
+runtime_version=$(runtime --appimage-version 2>&1 | head -n 1 || true)
+
+# Old AppImageKit runtimes dlopen libfuse.so.2 when they mount. The static
+# type2-runtime has FUSE built in and only needs a setuid fusermount on PATH.
+if LC_ALL=C grep -aq 'libfuse\.so\.2' < <(head -c "$offset" "$work/app.AppImage"); then
+  runtime_kind="legacy AppImageKit runtime, needs libfuse2"
+  fuse_package=fuse2
+  if ldconfig -p | awk '$1 == "libfuse.so.2" { found = 1 } END { exit !found }' &&
+    command -v fusermount >/dev/null && [[ -c /dev/fuse ]]; then
+    can_mount=1
+  else
+    can_mount=0
+  fi
+else
+  runtime_kind="static type2-runtime, needs only fusermount3"
+  fuse_package=fuse3
+  if { command -v fusermount3 >/dev/null || command -v fusermount >/dev/null; } && [[ -c /dev/fuse ]]; then
+    can_mount=1
+  else
+    can_mount=0
+  fi
+fi
+
+# --- Read its own desktop entry ---------------------------------------------
+
+extract() {
+  runtime --appimage-extract "$1" >/dev/null 2>&1 || true
+}
+
+# Prints the real path of an extracted file if it stays inside the image,
+# extracting symlink targets as it follows them. Fails for anything pointing
+# outside the image or that is not a regular file.
+resolve_inside() {
+  local path=$1 hops=0 target rel real
+  while [[ -L $path ]]; do
+    ((hops++ < 8)) || return 1
+    target=$(readlink -- "$path")
+    [[ $target != /* ]] || return 1
+    rel=$(realpath -m --relative-to="$root" -- "$(dirname -- "$path")/$target")
+    [[ $rel != .. && $rel != ../* ]] || return 1
+    extract "$rel"
+    path="$root/$rel"
+  done
+  [[ -f $path ]] || return 1
+  real=$(realpath -- "$path")
+  [[ $real == "$root"/* ]] || return 1
+  printf '%s\n' "$real"
+}
+
+extract '*.desktop'
+entries=()
+while IFS= read -r -d '' f; do entries+=("$f"); done < <(find "$root" -maxdepth 1 -name '*.desktop' -print0 2>/dev/null | sort -z)
+((${#entries[@]} > 0)) || die "the AppImage has no desktop entry at its top level"
+entry_src=$(resolve_inside "${entries[0]}") || die "the AppImage's desktop entry points outside the image"
+entry_name=$(basename -- "${entries[0]}" .desktop)
+
+# A key's value from the [Desktop Entry] group (not actions, not translations).
+entry_value() {
+  awk -v key="$1" '
+    { sub(/\r$/, "") }
+    /^\[/ { group = $0; next }
+    group == "[Desktop Entry]" && $0 ~ ("^" key "[ \t]*=") {
+      sub(/^[^=]*=[ \t]*/, ""); print; exit
+    }
+  ' "$entry_src"
+}
+
+app_name=$(entry_value Name)
+app_icon=$(entry_value Icon)
+app_exec=$(entry_value Exec)
+app_version=$(entry_value X-AppImage-Version)
+[[ -n $app_name ]] || die "the AppImage's desktop entry has no Name"
+[[ -n $app_exec ]] || die "the AppImage's desktop entry has no Exec"
+
+if ((check_only)); then
+  echo "File:        $src"
+  echo "Type:        AppImage type 2, $(uname -m), squashfs at byte $offset"
+  echo "Runtime:     $runtime_kind"
+  echo "             $runtime_version"
+  if ((can_mount)); then
+    echo "Mounts here: yes"
+  else
+    echo "Mounts here: no; fix with: omarchy pkg add $fuse_package"
+    echo "             (or install with --extract-and-run, which is slower)"
+  fi
+  echo "Entry:       $entry_name.desktop (Name=$app_name, Icon=$app_icon, Version=${app_version:-unknown})"
+  echo "Exec:        $app_exec"
+  exit 0
+fi
+
+if ((!can_mount && !extract_and_run)); then
+  cat >&2 <<EOF
+$app_name uses the $runtime_kind, and it cannot mount on this system.
+
+Install the missing package, then run this again:
+
+  omarchy pkg add $fuse_package
+
+Or install it now with --extract-and-run: every launch then unpacks the whole
+app into \$TMPDIR first (slower to start, uses RAM on /tmp, and a second copy
+of the app exiting removes the files the first one still runs from).
+EOF
+  exit 2
+fi
+mode=mount
+((can_mount)) || mode=extract-and-run
+
+# --- Names and paths -------------------------------------------------------
+
+[[ -n $id ]] || id=$entry_name
+[[ $id =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || die "unusable id '$id': use letters, digits, '.', '_' and '-' (try --id)"
+[[ $id != *..* ]] || die "unusable id '$id': it cannot contain '..' (try --id)"
+
+file_name=$(printf '%s' "$app_name" | tr -cs 'A-Za-z0-9._-' '-')
+file_name=${file_name#"${file_name%%[!.-]*}"}
+file_name=${file_name%-}
+[[ -n $file_name ]] || file_name=$id
+
+app_dir="$APPS_ROOT/$id"
+appimage="$app_dir/$file_name.AppImage"
+desktop_file="$APPLICATIONS_DIR/$id.desktop"
+manifest="$app_dir/.manifest"
+
+# The path goes into the launcher's Exec line unescaped, as in Omarchy's T3
+# installer. Exec expands %-field codes, so a literal % is written as %%.
+exec_unsafe='["`$\\|&]'
+if [[ $appimage =~ $exec_unsafe || $appimage == *[[:cntrl:]]* ]]; then
+  die "cannot install to $appimage: the path has characters a launcher cannot run"
+fi
+exec_path=${appimage//%/%%}
+
+# --- Icons -----------------------------------------------------------------
+
+# Sizes the hicolor theme defines; icons in other size folders are never found.
+mapfile -t hicolor_sizes < <(grep -oE '[0-9]+x[0-9]+/apps' "$HICOLOR_INDEX" 2>/dev/null | cut -d/ -f1 | sort -u)
+known_size() {
+  local s
+  for s in "${hicolor_sizes[@]}"; do [[ $s == "$1" ]] && return 0; done
+  return 1
+}
+
+icon_type() {
+  case $(file -b --mime-type -- "$1") in
+  image/png) echo png ;;
+  image/svg+xml) echo svg ;;
+  *) return 1 ;;
+  esac
+}
+
+declare -A icons=() # target path -> source path
+icon_src_name=${app_icon##*/}
+icon_src_name=${icon_src_name%.png}
+icon_src_name=${icon_src_name%.svg}
+if [[ $icon_src_name =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+  extract "usr/share/icons/hicolor/*/apps/$icon_src_name.png"
+  extract "usr/share/icons/hicolor/*/apps/$icon_src_name.svg"
+  for f in "$root"/usr/share/icons/hicolor/*/apps/"$icon_src_name".{png,svg}; do
+    [[ -e $f || -L $f ]] || continue
+    size=${f#"$root/usr/share/icons/hicolor/"}
+    size=${size%%/*}
+    [[ $size == scalable ]] || known_size "$size" || continue
+    real=$(resolve_inside "$f") || continue
+    ext=$(icon_type "$real") || continue
+    icons["$ICON_DIR/$size/apps/$id.$ext"]=$real
+  done
+
+  # No themed icons: fall back to the icon the AppImage spec puts at its top
+  # level, then to .DirIcon.
+  if ((${#icons[@]} == 0)); then
+    extract "$icon_src_name.png"
+    extract "$icon_src_name.svg"
+    extract .DirIcon
+    for f in "$root/$icon_src_name.png" "$root/$icon_src_name.svg" "$root/.DirIcon"; do
+      [[ -e $f || -L $f ]] || continue
+      real=$(resolve_inside "$f") || continue
+      ext=$(icon_type "$real") || continue
+      if [[ $ext == svg ]]; then
+        size=scalable
+      else
+        size=$(file -b -- "$real" | sed -n 's/^PNG image data, \([0-9]*\) x \([0-9]*\),.*/\1x\2/p')
+        known_size "$size" || size=256x256
+      fi
+      icons["$ICON_DIR/$size/apps/$id.$ext"]=$real
+      break
+    done
+  fi
+fi
+((${#icons[@]} > 0)) || echo "appimage-install: warning: no usable icon found in the AppImage" >&2
+
+# --- Refuse to overwrite what another tool made -----------------------------
+
+declare -A owned=()
+if [[ -f $manifest ]]; then
+  while IFS= read -r line; do [[ -n $line ]] && owned[$line]=1; done <"$manifest"
+fi
+planned=("$appimage" "$desktop_file" "${!icons[@]}")
+for target in "${planned[@]}"; do
+  if [[ -e $target && -z ${owned[$target]+set} && $target != "$appimage" ]] && ((!force)); then
+    die "$target already exists and was not made by appimage-install; use --id for another name or --force to replace it"
+  fi
+done
+
+# --- Install ---------------------------------------------------------------
+
+mkdir -p "$app_dir" "$APPLICATIONS_DIR"
+# Until the install finishes, the manifest lists both the old and the new files,
+# so an interrupted run can still be removed or re-run.
+printf '%s\n' "${!owned[@]}" "${planned[@]}" | sort -u >"$manifest"
+
+# A rename, never an in-place write: a running copy keeps its old file, where
+# overwriting it would crash that copy (SIGBUS from its FUSE mount).
+if [[ ! $src -ef $appimage ]]; then
+  cp -- "$work/app.AppImage" "$app_dir/.$file_name.AppImage.part"
+  chmod 755 "$app_dir/.$file_name.AppImage.part"
+  mv -f -- "$app_dir/.$file_name.AppImage.part" "$appimage"
+fi
+
+for target in "${!icons[@]}"; do
+  install -Dm644 -- "${icons[$target]}" "$target"
+done
+
+# --appimage-extract-and-run only works as the first argument, and as an
+# argument (not APPIMAGE_EXTRACT_AND_RUN=1) it is not passed on to every
+# program the app starts, such as the shells a terminal app runs.
+extra_args=""
+[[ $mode == extract-and-run ]] && extra_args+=" --appimage-extract-and-run"
+((wayland)) && extra_args+=" --ozone-platform-hint=auto"
+
+# Rewrites the entry: Exec (here and in desktop actions) runs the AppImage by
+# its quoted path and keeps the arguments the app asked for, such as
+# Electron's --no-sandbox and the %U field code; TryExec hides the launcher if
+# the file is gone; Icon names the icons installed above.
+EXEC_PREFIX="\"$exec_path\"$extra_args" TRY_EXEC="$appimage" ICON_NAME="$id" awk '
+  # Splits an Exec value into words (double quotes group words, backslash
+  # escapes inside them) and records where each word starts and ends.
+  function split_exec(s, starts, ends,    n, i, c, inq, started) {
+    n = 0; inq = 0; started = 0
+    for (i = 1; i <= length(s); i++) {
+      c = substr(s, i, 1)
+      if (inq) {
+        if (c == "\\") i++
+        else if (c == "\"") inq = 0
+        continue
+      }
+      if (c == " " || c == "\t") {
+        if (started) { ends[n] = i - 1; started = 0 }
+        continue
+      }
+      if (!started) { starts[++n] = i; started = 1 }
+      if (c == "\"") inq = 1
+    }
+    if (started) ends[n] = length(s)
+    return n
+  }
+  function new_exec(s,    starts, ends, n, i, word, envs, rest) {
+    n = split_exec(s, starts, ends)
+    i = 1; envs = ""
+    if (n > 1 && substr(s, starts[1], ends[1] - starts[1] + 1) == "env") {
+      i = 2
+      while (i < n && substr(s, starts[i], ends[i] - starts[i] + 1) ~ /^[A-Za-z_][A-Za-z0-9_]*=/) i++
+      if (i > 2) envs = "env " substr(s, starts[2], ends[i - 1] - starts[2] + 1) " "
+    }
+    rest = (i < n) ? substr(s, starts[i + 1]) : ""
+    return envs ENVIRON["EXEC_PREFIX"] (rest != "" ? " " rest : "")
+  }
+  { sub(/\r$/, "") }
+  /^\[/ { group = $0; print; next }
+  group == "[Desktop Entry]" && /^(TryExec|DBusActivatable)[ \t]*=/ { next }
+  group == "[Desktop Entry]" && /^Icon[ \t]*=/ { print "Icon=" ENVIRON["ICON_NAME"]; next }
+  (group == "[Desktop Entry]" || group ~ /^\[Desktop Action /) && /^Exec[ \t]*=/ {
+    value = $0; sub(/^[^=]*=[ \t]*/, "", value)
+    print "Exec=" new_exec(value)
+    if (group == "[Desktop Entry]") print "TryExec=" ENVIRON["TRY_EXEC"]
+    next
+  }
+  { print }
+' "$entry_src" >"$work/entry.desktop"
+
+if ((${#icons[@]} > 0)) && ! grep -q '^Icon=' "$work/entry.desktop"; then
+  sed -i "0,/^\[Desktop Entry\]/s//[Desktop Entry]\nIcon=$id/" "$work/entry.desktop"
+fi
+
+if command -v desktop-file-validate >/dev/null; then
+  if ! validation=$(desktop-file-validate "$work/entry.desktop" 2>&1) || grep -q 'error:' <<<"$validation"; then
+    echo "$validation" >&2
+    die "the rewritten launcher entry does not validate; nothing was changed in $APPLICATIONS_DIR"
+  fi
+fi
+
+# Written last, and by rename, so the launcher (which watches this folder)
+# sees one complete entry, after its icons are already in place.
+install -m644 -- "$work/entry.desktop" "$APPLICATIONS_DIR/.$id.desktop.part"
+mv -f -- "$APPLICATIONS_DIR/.$id.desktop.part" "$desktop_file"
+
+# Files the previous install of this id made that this one did not.
+declare -A keep=()
+for target in "${planned[@]}"; do keep[$target]=1; done
+for old in "${!owned[@]}"; do
+  [[ -n ${keep[$old]+set} ]] && continue
+  [[ $old != *..* ]] || continue # a damaged manifest cannot reach anything else
+  case $old in
+  "$APPLICATIONS_DIR"/*.desktop | "$ICON_DIR"/* | "$app_dir"/*) rm -f -- "$old" ;;
+  esac
+done
+printf '%s\n' "${planned[@]}" | sort -u >"$manifest"
+
+update-desktop-database -q "$APPLICATIONS_DIR" || echo "appimage-install: warning: update-desktop-database failed" >&2
+gtk-update-icon-cache -q "$ICON_DIR" &>/dev/null || true
+
+echo "$app_name${app_version:+ $app_version} installed."
+echo "  AppImage: $appimage"
+echo "  Launcher: $desktop_file"
+echo "  Runtime:  $runtime_kind"
+if [[ $mode == extract-and-run ]]; then
+  echo "  Launch:   --appimage-extract-and-run (no FUSE 2 here). For normal launches:"
+  echo "            omarchy pkg add $fuse_package && appimage-install '$appimage'"
+fi
+echo "Find it in the app launcher. Remove it with: appimage-remove $id"
