@@ -6,7 +6,7 @@ all_parts=(packages tools shell hardware desktop bar monitor themes ai agents di
 state=${XDG_STATE_HOME:-$HOME/.local/state}/omarchy-setup
 private_conf=${XDG_CONFIG_HOME:-$HOME/.config}/omarchy-setup/private.conf
 stamp=$(date +%Y%m%dT%H%M%S)
-results=$(mktemp); trap 'rm -f "$results"' EXIT
+results=$(mktemp); trap 'rm -f "$results" "$results.src"' EXIT
 export here state stamp results private_conf
 
 die() { echo "setup: $*" >&2; exit 2; }
@@ -33,8 +33,13 @@ run_part() { # PART, in a shell of its own, so a mistake in one never stops the 
   printf '\n== %s\n' "$part"
   # Recorded first, so that a run that is cut short can still be removed.
   if [[ $mode == apply ]]; then mkdir -p "$state"; was_applied "$part" || echo "$part" >>"$state/parts"; fi
-  ( source "$here/setup/parts/$part.sh"; steps )
-  if [[ $mode == remove && -f $state/parts ]]; then grep -vx "$part" "$state/parts" >"$state/parts.new"; mv "$state/parts.new" "$state/parts"; fi
+  (
+    undo=(); source "$here/setup/parts/$part.sh"; steps
+    for ((n = ${#undo[@]} - 1; n >= 0; n--)); do eval "undo_step ${undo[n]}"; done # what came last goes first
+  )
+  if [[ $mode == remove && -f $state/parts ]] && ! P=$part awk -F'\t' '$1 == ENVIRON["P"] && $2 == "FAILED" { f = 1 } END { exit !f }' "$results"; then
+    grep -vx "$part" "$state/parts" >"$state/parts.new"; mv "$state/parts.new" "$state/parts"
+  fi
 }
 
 summary() {
@@ -53,25 +58,29 @@ summary() {
 
 # step LABEL KIND [ARGS...]: KIND_has tests, KIND_do makes it so, KIND_undo takes it back. With
 # KIND_there a check can tell an older or changed one ("differs") from one that is not there.
-# A step counts as done only when its own test passes afterwards.
+# A step counts as done only when its own test passes afterwards. A test that finds something of
+# yours, which this setup leaves alone, passes too and sets `yours`.
 step() {
-  local _label=$1 _kind=$2; shift 2
+  local _label=$1 _kind=$2 yours=""; shift 2
+  if [[ $mode == remove ]]; then undo+=("$(printf '%q ' "$_label" "$_kind" "$@")"); return; fi
+  if "${_kind}_has" "$@"; then line "${yours:-ok}" "$_label"; return; fi
   case $mode in
   check)
-    if "${_kind}_has" "$@"; then line ok "$_label"
-    elif declare -F "${_kind}_there" >/dev/null && "${_kind}_there" "$@"; then line differs "$_label"
+    if declare -F "${_kind}_there" >/dev/null && "${_kind}_there" "$@"; then line differs "$_label"
     else line missing "$_label"; fi ;;
-  dry) if "${_kind}_has" "$@"; then line ok "$_label"; else line would "$_label"; fi ;;
+  dry) line would "$_label" ;;
   apply)
-    if "${_kind}_has" "$@"; then line ok "$_label"
-    elif "${_kind}_do" "$@" && "${_kind}_has" "$@"; then line done "$_label"
-    else line FAILED "$_label"; fi ;;
-  remove)
-    if ! declare -F "${_kind}_undo" >/dev/null; then line stays "$_label"
-    elif "${_kind}_undo" "$@"; then line removed "$_label"
+    if "${_kind}_do" "$@" && "${_kind}_has" "$@"; then line done "$_label"
     else line FAILED "$_label"; fi ;;
   esac
 }
+undo_step() { # LABEL KIND [ARGS...]. An undo that leaves something alone says why and sets `yours`.
+  local _label=$1 _kind=$2 yours=""; shift 2
+  if ! declare -F "${_kind}_undo" >/dev/null; then line stays "$_label"
+  elif "${_kind}_undo" "$@"; then if [[ $yours ]]; then line stays "$_label"; else line removed "$_label"; fi
+  else line FAILED "$_label"; fi
+}
+leave() { note "$*"; yours=yours; } # for an undo: it stays, and this is why
 later() { # LABEL WHAT: this needs something that is not there yet
   case $mode in dry) line would "$1, once $2 is installed" ;; remove) ;; *) line missing "$1: needs $2 first" ;; esac
 }
@@ -85,19 +94,42 @@ private() { # NAME -> its value, empty when not set. The file is read as text, n
 }
 needs() { # LABEL NAME...: false, and says so, when a value is missing
   local label=$1 name missing=(); shift
+  [[ $mode != remove ]] || return 0 # undoing goes by what was recorded, not by the values of today
   for name in "$@"; do [[ -n $(private "$name") ]] || missing+=("$name"); done
   ((${#missing[@]} == 0)) && return
   skip "$label: set ${missing[*]} in $(tilde "$private_conf")"
   return 1
 }
 
-# The value a setting had before this setup changed it, kept once.
-remember_was() { mkdir -p "$state/was"; [[ -e $state/was/$1 ]] || printf '%s\n' "$2" >"$state/was/$1"; }
-the_was() { cat "$state/was/$1" 2>/dev/null; rm -f "$state/was/$1"; } # read once, when it is put back
+# --- values -----------------------------------------------------------------------
+# step LABEL value KEY WANT NAME [ARGS...]: NAME_get ARGS prints the value of today, NAME_set NEW ARGS
+# changes it, and an empty NEW means none. What it was before and what this setup wrote are kept, so
+# a value that you changed later stays yours, in an update and in an undo.
+value_has() {
+  local key=$1 want=$2 name=$3 now; shift 3
+  now=$("${name}_get" "$@"); [[ $now != "$want" ]] || return 0
+  [[ -e $state/ours/$key && $now != "$(<"$state/ours/$key")" ]] && yours=yours
+}
+value_there() { local name=$3; shift 3; [[ -n $("${name}_get" "$@") ]]; }
+value_do() {
+  local key=$1 want=$2 name=$3; shift 3
+  mkdir -p "$state/was" "$state/ours"
+  [[ -e $state/was/$key ]] || "${name}_get" "$@" >"$state/was/$key"
+  "${name}_set" "$want" "$@" && printf '%s\n' "$want" >"$state/ours/$key"
+}
+value_undo() {
+  local key=$1 name=$3 now was; shift 3
+  [[ -e $state/was/$key && -e $state/ours/$key ]] || { leave "it was like this before this setup"; return 0; }
+  now=$("${name}_get" "$@") was=$(<"$state/was/$key")
+  if [[ $now != "$(<"$state/ours/$key")" ]]; then leave "you changed it since"
+  else "${name}_set" "$was" "$@" && [[ $("${name}_get" "$@") == "$was" ]] || return 1; fi
+  rm -f "$state/was/$key" "$state/ours/$key"
+}
 
 # What this setup installed itself, so that removing never takes something you had before.
 mark() { mkdir -p "$state"; grep -Fxqs -- "$1" "$state/made" || printf '%s\n' "$1" >>"$state/made"; }
-marked() { grep -Fxqs -- "$1" "$state/made" || { note "was here before this setup, left alone: ${1#* }"; return 1; }; }
+made() { grep -Fxqs -- "$1" "$state/made"; }
+marked() { made "$1" || { leave "was here before this setup: ${1#* }"; return 1; }; }
 unmark() { K=$1 awk '$0 != ENVIRON["K"]' "$state/made" >"$state/made.new" && mv "$state/made.new" "$state/made"; }
 
 # --- packages ---------------------------------------------------------------------
@@ -132,7 +164,7 @@ file_from() { # FILE DEST-IN-HOME MODE
   mkdir -p "$(dirname "$dest")" "$state" || return 1
   if [[ -e $dest || -L $dest ]]; then
     local known; known=$(recorded "$dest")
-    if [[ -z $known && ! -e $state/before/$2 ]]; then
+    if [[ -z $known && ! -e $state/before/$2 && ! -L $state/before/$2 ]]; then
       mkdir -p "$(dirname "$state/before/$2")" && cp -P -- "$dest" "$state/before/$2" || return 1
       note "your $(tilde "$dest") is kept in $(tilde "$state/before/$2")"
     elif [[ $known != "$(sum "$dest")" ]]; then
@@ -145,88 +177,99 @@ file_from() { # FILE DEST-IN-HOME MODE
 }
 file_undo() {
   local dest=$HOME/$2 known; known=$(recorded "$dest")
-  [[ -n $known ]] || { note "not from this setup, left alone: $(tilde "$dest")"; return 0; }
-  if [[ -f $dest && $known != "$(sum "$dest")" ]]; then note "changed since, left alone: $(tilde "$dest")"; return 0; fi
-  if [[ -e $state/before/$2 ]]; then mv -f -- "$state/before/$2" "$dest" || return 1; else rm -f -- "$dest"; fi
+  [[ -n $known ]] || { leave "not from this setup: $(tilde "$dest")"; return 0; }
+  if [[ -f $dest && $known != "$(sum "$dest")" ]]; then leave "you changed it since: $(tilde "$dest")"; return 0; fi
+  if [[ -e $state/before/$2 || -L $state/before/$2 ]]; then mv -f -- "$state/before/$2" "$dest" || return 1; else rm -f -- "$dest"; fi
   forget "$dest"
 }
 # The same for a file outside the home folder.
 rootfile_has() { [[ -f $2 ]] && root_cmp "$(source_of "$1")" "$2"; }
 rootfile_there() { [[ -e $2 ]]; }
 root_cmp() { if [[ -r $2 ]]; then cmp -s "$1" "$2"; else sudo -n cmp -s "$1" "$2" 2>/dev/null; fi; }
+root_sum() { if [[ -r $1 ]]; then sum "$1"; else root cat "$1" | sha256sum | cut -c1-64; fi; }
 rootfile_do() { # NAME DEST [MODE]
-  if [[ -e $2 && -z $(recorded "$2") && ! -e $state/before$2 ]]; then
-    mkdir -p "$(dirname "$state/before$2")" && root cat "$2" >"$state/before$2" || return 1
-    note "the earlier $2 is kept in $(tilde "$state/before$2")"
+  local known keep=""; known=$(recorded "$2")
+  if [[ -e $2 && -z $known && ! -e $state/before$2 ]]; then keep=$state/before$2
+  elif [[ -e $2 && -n $known && $known != "$(root_sum "$2")" ]]; then keep=$state/kept/$stamp$2; fi
+  if [[ -n $keep ]]; then # whole or not at all
+    mkdir -p "$(dirname "$keep")" && (umask 077; root cat "$2" >"$keep.part") && mv -- "$keep.part" "$keep" || { rm -f -- "$keep.part"; return 1; }
+    note "the earlier $2 is kept in $(tilde "$keep")"
   fi
   root install -D -m "${3:-644}" -- "$(source_of "$1")" "$2" || return 1
-  mkdir -p "$state"; forget "$2"; printf '%s\t%s\n' "root" "$2" >>"$record"
+  mkdir -p "$state"; forget "$2"; printf '%s\t%s\n' "$(sum "$(source_of "$1")")" "$2" >>"$record"
 }
 rootfile_undo() {
-  [[ -n $(recorded "$2") ]] || { note "not from this setup, left alone: $2"; return 0; }
+  local known; known=$(recorded "$2")
+  [[ -n $known ]] || { leave "not from this setup: $2"; return 0; }
+  if [[ -e $2 && $known != "$(root_sum "$2")" ]]; then leave "you changed it since: $2"; return 0; fi
   if [[ -e $state/before$2 ]]; then root install -m "${3:-644}" -- "$state/before$2" "$2" && rm -f -- "$state/before$2"; else root rm -f -- "$2"; fi && forget "$2"
 }
 
-# One setting on a line of its own, in a file that is otherwise yours. The earlier line comes back.
-setting_line() { grep -nE -- "$1" "$2" 2>/dev/null | tail -n 1; }
-setting_has() { [[ -f $HOME/$1 ]] && grep -Fxq -- "$3" "$HOME/$1"; } # FILE PATTERN LINE
-setting_there() { [[ -n $(setting_line "$2" "$HOME/$1") ]]; }
-setting_do() {
-  local file=$HOME/$1 found old key; found=$(setting_line "$2" "$file"); key=$state/lines/$1/$(sum <(printf '%s' "$2"))
-  mkdir -p "$(dirname "$key")" "$(dirname "$file")"; [[ -e $file ]] || : >"$file"
-  if [[ -n $found ]]; then
-    old=${found#*:}; [[ -e $key ]] || printf '%s\n' "$old" >"$key"
-    N=${found%%:*} L=$3 awk 'NR == ENVIRON["N"] { print ENVIRON["L"]; next } { print }' "$file" >"$file.new-setup"
-  else
-    [[ -e $key ]] || : >"$key"
-    { cat "$file"; [[ -z $(tail -c 1 "$file") ]] || echo; printf '%s\n' "$3"; } >"$file.new-setup"
-  fi && cat "$file.new-setup" >"$file"; rm -f "$file.new-setup"
+# One setting on a line of its own, in a file that is otherwise yours: FILE PATTERN LINE.
+line_get() { grep -E -- "$2" "$HOME/$1" 2>/dev/null | tail -n 1; }
+line_set() { # NEW FILE PATTERN
+  local file=$HOME/$2 at; mkdir -p "$(dirname "$file")"; [[ -e $file ]] || : >"$file"
+  at=$(grep -nE -- "$3" "$file" | tail -n 1 | cut -d: -f1)
+  if [[ -n $at ]]; then N=$at L=$1 awk 'NR == ENVIRON["N"] { if (ENVIRON["L"] != "") print ENVIRON["L"]; next } { print }' "$file"
+  else cat "$file"; [[ -z $(tail -c 1 "$file") ]] || echo; [[ -z $1 ]] || printf '%s\n' "$1"; fi >"$file.new-setup" && cat "$file.new-setup" >"$file" || return 1
+  rm -f "$file.new-setup"
 }
-setting_undo() {
-  local file=$HOME/$1 key; key=$state/lines/$1/$(sum <(printf '%s' "$2"))
-  [[ -e $key ]] && setting_has "$@" || { note "changed since, or not from this setup: $(tilde "$file")"; return 0; }
-  O=$(<"$key") L=$3 awk '$0 == ENVIRON["L"] && !done { done = 1; if (ENVIRON["O"] != "") print ENVIRON["O"]; next } { print }' "$file" >"$file.new-setup" &&
-    cat "$file.new-setup" >"$file"; rm -f "$file.new-setup" "$key"
-}
+setting_key() { printf 'line-%s' "$(printf '%s %s' "$1" "$2" | tr -c 'A-Za-z0-9\n' _)"; }
+setting_has() { value_has "$(setting_key "$1" "$2")" "$3" line "$1" "$2"; }
+setting_there() { value_there - - line "$1" "$2"; }
+setting_do() { value_do "$(setting_key "$1" "$2")" "$3" line "$1" "$2"; }
+setting_undo() { value_undo "$(setting_key "$1" "$2")" "$3" line "$1" "$2"; }
 
-# Settings in a JSON file that is otherwise yours: ours are merged in, and undoing puts back the
-# earlier value of each one that is still ours.
-json_has() { [[ -f $HOME/$2 ]] && jq -e --slurpfile t "$(source_of "$1")" '(. * $t[0]) == .' "$HOME/$2" >/dev/null 2>&1; } # NAME DEST
+# Settings in a JSON object that is otherwise yours; setup/merge.jq has the rules. The object of today
+# comes in, KEY names our record of it, and DEEP is true when settings sit inside objects.
+merge() { # EXPRESSION KEY DEEP [WANT]
+  local ours=$state/json/$2.ours was=$state/json/$2.was
+  [[ -s $ours ]] || ours=/dev/null; [[ -s $was ]] || was=/dev/null
+  jq -L "$here/setup" --slurpfile o "$ours" --slurpfile w "$was" --slurpfile t "${4:-$ours}" --argjson deep "$3" \
+    "include \"merge\"; if type != \"object\" then error(\"not an object\") else $1 end"
+}
+json_has() { [[ -f $HOME/$2 ]] && merge 'if apply($t[0]; $o[0]; $deep) == . then empty else error("differs") end' "$2/${1##*/}" true "$(source_of "$1")" <"$HOME/$2" >/dev/null 2>&1; } # NAME DEST
 json_there() { [[ -f $HOME/$2 ]]; }
 json_do() {
-  local dest=$HOME/$2 was=$state/json/$2/${1##*/} other
-  mkdir -p "$(dirname "$dest")" "$(dirname "$was")" || return 1
+  local dest=$HOME/$2 key=$2/${1##*/} want; want=$(source_of "$1")
+  mkdir -p "$(dirname "$dest")" "$(dirname "$state/json/$key")" || return 1
   [[ -s $dest ]] || (umask 077; echo '{}' >"$dest")
   jq -e 'type == "object"' "$dest" >/dev/null 2>&1 || { note "$(tilde "$dest") is not plain JSON, left alone"; return 1; }
-  for other in "$(dirname "$was")"/*.json "$dest"; do [[ ! -f $other ]] || break; done # as it was before any of ours
-  [[ -e $was ]] || (umask 077; cat "$other" >"$was")
-  (umask 077; jq --slurpfile t "$(source_of "$1")" '. * $t[0]' "$dest" >"$dest.new-setup") && cat "$dest.new-setup" >"$dest"; rm -f "$dest.new-setup"
+  (
+    umask 077
+    merge 'remember($t[0]; $o[0]; $w[0]; $deep)' "$key" true "$want" <"$dest" >"$state/json/$key.was.new" &&
+      merge 'apply($t[0]; $o[0]; $deep)' "$key" true "$want" <"$dest" >"$dest.new-setup" &&
+      mv "$state/json/$key.was.new" "$state/json/$key.was" && cat "$want" >"$state/json/$key.ours"
+  ) && cat "$dest.new-setup" >"$dest"; local result=$?; rm -f "$dest.new-setup"; return $result
 }
 json_undo() {
-  local dest=$HOME/$2 was=$state/json/$2/${1##*/}
-  [[ -f $was && -f $dest ]] || { note "not from this setup, left alone: $(tilde "$dest")"; return 0; }
-  (umask 077; jq --slurpfile t "$(source_of "$1")" --slurpfile w "$was" '
-    . as $now | reduce ($t[0] | paths(type != "object")) as $p (.;
-      if ($now | getpath($p)) != ($t[0] | getpath($p)) then .
-      elif ($w[0] | try getpath($p) catch null) != null then setpath($p; $w[0] | getpath($p))
-      else delpaths([$p]) end)
-    | reduce ([$t[0] | paths(type == "object")] | sort_by(-length))[] as $p (.;
-      if getpath($p) == {} and ($w[0] | try getpath($p) catch null) == null then delpaths([$p]) else . end)' "$dest" >"$dest.new-setup") &&
-    cat "$dest.new-setup" >"$dest" && rm -f "$was"; rm -f "$dest.new-setup"
+  local dest=$HOME/$2 key=$2/${1##*/}
+  [[ -s $state/json/$key.ours && -f $dest ]] || { leave "not from this setup: $(tilde "$dest")"; return 0; }
+  (umask 077; merge 'undo($o[0]; $w[0]; $deep)' "$key" true <"$dest" >"$dest.new-setup") && cat "$dest.new-setup" >"$dest" &&
+    rm -f "$state/json/$key.ours" "$state/json/$key.was"; local result=$?; rm -f "$dest.new-setup"; return $result
 }
 
 # --- git repositories --------------------------------------------------------------
 
 clone_has() { [[ $(git -C "$HOME/$2" config --get remote.origin.url 2>/dev/null) == "$1" ]]; } # URL DEST-IN-HOME
-clone_do() { [[ ! -e $HOME/$2 ]] && GIT_TERMINAL_PROMPT=0 git clone -q --depth 1 -- "$1" "$HOME/$2"; }
-clone_undo() {
-  clone_has "$@" || return 0
-  [[ -z $(git -C "$HOME/$2" status --porcelain) ]] || { note "you changed something in $2, left alone"; return 0; }
-  rm -rf -- "${HOME:?}/$2"
+clone_there() { [[ -e $HOME/$2 ]]; }
+clone_do() {
+  [[ ! -e $HOME/$2 ]] || { note "there is another $(tilde "$HOME/$2") already"; return 1; }
+  GIT_TERMINAL_PROMPT=0 timeout 600 git clone -q --depth 1 -- "$1" "$HOME/$2" && mark "clone $2"
+}
+clone_undo() { # only a clone of ours without anything of yours in it, also not in what git ignores
+  clone_there "$@" || return 0
+  marked "clone $2" || return 0
+  local extra; extra=$(git -C "$HOME/$2" status --porcelain --ignored) || return 1
+  [[ -z $(grep -vE '^!! (cache|log)/' <<<"$extra") ]] || { leave "you have files of your own in $(tilde "$HOME/$2")"; return 0; }
+  rm -rf -- "${HOME:?}/${2:?}" && unmark "clone $2"
 }
 
 # --- services ---------------------------------------------------------------------
 
 service_has() { systemctl is-enabled -q "$1" 2>/dev/null && systemctl is-active -q "$1"; }
-service_do() { root systemctl enable --now "$1"; }
-service_undo() { ! systemctl is-enabled -q "$1" 2>/dev/null || root systemctl disable --now "$1"; }
+service_do() {
+  local had=""; ! systemctl is-enabled -q "$1" 2>/dev/null || had=1
+  root systemctl enable --now "$1" && { [[ $had ]] || mark "service $1"; }
+}
+service_undo() { ! systemctl is-enabled -q "$1" 2>/dev/null || { marked "service $1" || return 0; root systemctl disable --now "$1" && unmark "service $1"; }; }

@@ -3,7 +3,9 @@ export OMNIROUTE_BASE_URL=@@OMNIROUTE_URL@@
 if [[ -z ${OLLAMA_HOST:-}${OLLAMA_BASE_URL:-} ]]; then
   export OLLAMA_CONTEXT_LENGTH="${OLLAMA_CONTEXT_LENGTH:-65536}"
 fi
-[[ -v NODE_OPTIONS ]] || export NODE_OPTIONS=--max-old-space-size=32768
+if [[ ! -v NODE_OPTIONS ]]; then # Node may use half of the memory
+  export NODE_OPTIONS="--max-old-space-size=$(awk '/^MemTotal/ { print int($2 / 2048) }' /proc/meminfo)"
+fi
 export NODE_MAX_LISTENERS=2000
 export JAVA_HOME="${JAVA_HOME:-/usr/lib/jvm/java-17-openjdk}"
 
@@ -46,7 +48,7 @@ python() {
     interpreter="$VIRTUAL_ENV/bin/python"
   elif [[ $interpreter == /usr/bin/python || $interpreter == /bin/python || $interpreter == */mise/shims/python ]]; then
     if [[ -z $(mise current --quiet python) ]]; then
-      interpreter="$HOME/.local/share/venvs/dev312/bin/python"
+      [[ ! -x $HOME/.local/share/venvs/dev312/bin/python ]] || interpreter="$HOME/.local/share/venvs/dev312/bin/python"
       while [[ $dir != / && $dir != $HOME ]]; do
         if [[ -x $dir/.venv/bin/python || -f $dir/.python-version || -f $dir/pyproject.toml ]]; then
           interpreter=$(uv python find --offline --no-python-downloads) || return

@@ -11,12 +11,12 @@ tool_do() { file_from "$here/share/appimage/$1" ".local/bin/$1" 755; }
 tool_undo() { file_undo - ".local/bin/$1"; }
 hyper_has() { [[ -f $HOME/.local/share/applications/hyper.desktop && $(sum "$HOME/.local/share/appimages/hyper/Hyper.AppImage" 2>/dev/null) == "$hyper_sum" ]]; }
 hyper_do() {
-  local to; to=$(mktemp -d) || return 1
+  local to had=""; [[ ! -f $HOME/.local/share/applications/hyper.desktop ]] || had=1; to=$(mktemp -d) || return 1
   curl -fsSL --max-time 600 -o "$to/Hyper.AppImage" "$hyper_url" && [[ $(sum "$to/Hyper.AppImage") == "$hyper_sum" ]] && "$here/share/appimage/appimage-install" --extract-and-run "$to/Hyper.AppImage" >/dev/null
-  local result=$?; rm -rf "$to"; return $result
+  local result=$?; rm -rf "$to"; ((result)) || [[ $had ]] || mark "app hyper"; return $result
 }
 # --extract-and-run: this AppImage has the old runtime, and this way it needs no extra package.
-hyper_undo() { [[ ! -f $HOME/.local/share/applications/hyper.desktop ]] || "$here/share/appimage/appimage-remove" hyper >/dev/null; }
+hyper_undo() { [[ ! -f $HOME/.local/share/applications/hyper.desktop ]] || { marked "app hyper" || return 0; "$here/share/appimage/appimage-remove" hyper >/dev/null && unmark "app hyper"; }; }
 
 steps() {
   step "appimage-install" tool appimage-install

@@ -7,6 +7,8 @@ Every part can be installed, checked, previewed and removed on its own:
 ./setup.sh --dry-run PART   ./setup.sh --remove PART
 ```
 
+In a result, **yours** means that something of yours is already there, or that you changed it after the setup. It stays, also in an update. To get the setup's own value back, remove the part and install it again.
+
 ## packages
 
 Four lists in [setup/lists/packages](../setup/lists/packages): `cli`, `containers-cloud`, `languages` and `editors`, installed with `omarchy pkg add`. Delete a line you do not want. Removing the part leaves the packages.
@@ -33,7 +35,7 @@ zsh with completions, history and the powerlevel10k prompt. Ghostty and tmux sta
 
 GNOME's way of working in seven pieces: apps, tiling, workspaces, shortcuts, touchpad, touchscreen and animations. The setup switches all of them on. [gnome-ways/README.md](../gnome-ways/README.md) has the pieces, their settings and their limits, and [SHORTCUTS.md](../gnome-ways/SHORTCUTS.md) every key.
 
-To leave one out:
+To leave one out, also for later updates:
 
 ```bash
 ./gnome-ways/gnome-ways remove touchpad
@@ -51,7 +53,7 @@ A widget for the bar with details on hover. What the bar shows, and the limits f
 
 ## themes
 
-Ten themes with 37 moving backgrounds, on flat black: [the gallery](themes.md). `--theme NAME` chooses the one to switch to, `--keep-theme` stays with yours, and `--plain` leaves the moving backgrounds out. Moving backgrounds cost some battery. For Macs and other agents: [share/hyper-themes](../share/hyper-themes/README.md) and [share/hyper-black/agents](../share/hyper-black/agents/README.md).
+Ten themes with 37 moving backgrounds, on flat black: [the gallery](themes.md). `--theme NAME` chooses the one to switch to, `--keep-theme` stays with yours, and `--plain` leaves the moving backgrounds out. An update keeps to what you chose; `--animated` brings them back. Moving backgrounds cost some battery. For Macs and other agents: [share/hyper-themes](../share/hyper-themes/README.md) and [share/hyper-black/agents](../share/hyper-black/agents/README.md).
 
 ## ai
 
@@ -97,6 +99,8 @@ More: [share/appimage](../share/appimage/README.md).
 
 - With `SSH_PUBLIC_KEY`: Omarchy's own SSH setup, which allows that key and no passwords, and opens the firewall for SSH.
 - With `TETHER_SETTINGS`: [tether](https://github.com/krzemienski/tether), a tunnel from this machine to a small server of yours, so you can reach it behind any router. The first run prints a key to allow on that server; run it once more afterwards. The settings file holds an API token, so it stays outside this folder; delete it when the tunnel works.
+
+Removing the part switches the tunnel off. The SSH server stays, so that you cannot lock yourself out; `omarchy remove security sshd` takes it away.
 
 ## library
 

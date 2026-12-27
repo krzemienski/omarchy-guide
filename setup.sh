@@ -11,8 +11,9 @@
 #
 #   --yes            do not ask
 #   --theme NAME     the theme to switch to (default: hyper-black); --keep-theme stays with yours
-#   --plain          themes without moving backgrounds
+#   --plain          themes without moving backgrounds; --animated goes back to them
 #
+# In the result, "yours" means: something of yours is there, or you changed it since. It stays.
 # Safe to run again: what is already right is left alone. Files of yours that change are kept in
 # ~/.local/state/omarchy-setup. Personal values go in ~/.config/omarchy-setup/private.conf.
 set -uo pipefail
@@ -33,7 +34,8 @@ while (($#)); do
   -y | --yes) yes=true ;;
   --theme) [[ -n ${2:-} ]] || die "--theme needs a name"; export SETUP_THEME=$2; shift ;;
   --keep-theme) export SETUP_KEEP_THEME=1 ;;
-  --plain) export SETUP_PLAIN=1 ;;
+  --plain) export SETUP_MOVING=no ;;
+  --animated) export SETUP_MOVING=yes ;;
   -h | --help) usage; exit ;;
   -*) die "unknown option: $1 (try --help)" ;;
   all) everything=true ;;

@@ -16,7 +16,10 @@ python_undo() {
 venv=.local/share/venvs/dev312
 venv_has() { [[ -x $HOME/$venv/bin/pip ]] && "$HOME/$venv/bin/python" -c 'import sys; sys.exit(sys.version_info[:2] != (3, 12))' 2>/dev/null; }
 # No undo: what you installed in it since is yours.
-venv_do() { uv venv -q --python 3.12 --seed "$HOME/$venv" && mark "venv dev312"; }
+venv_do() {
+  [[ ! -e $HOME/$venv ]] || { note "~/$venv is there but does not run; move it away and try again"; return 1; }
+  uv venv -q --python 3.12 --seed "$HOME/$venv"
+}
 
 uvtool_has() { [[ -d $(uv tool dir)/$1 ]] && uv tool list 2>/dev/null | grep -q "^$1 v"; } # NAME, then what uv gets
 uvtool_do() { local name=$1; shift; (($#)) || set -- "$name"; uv tool install -q --python 3.12 "$@" && mark "uvtool $name"; }
@@ -24,11 +27,13 @@ uvtool_undo() { [[ -d $(uv tool dir)/$1 ]] || return 0; marked "uvtool $1" || re
 
 npm_there() { npm ls -g --prefix "$HOME/.local" --depth 0 "${1%@[0-9]*}" >/dev/null 2>&1; }
 npm_has() { npm ls -g --prefix "$HOME/.local" --depth 0 "$1" >/dev/null 2>&1; }
-npm_do() { npm install -g --silent --no-fund --no-audit --prefix "$HOME/.local" "$1" && mark "npm $1"; }
-npm_undo() { npm_there "$1" || return 0; marked "npm $1" || return 0; npm uninstall -g --silent --prefix "$HOME/.local" "${1%@[0-9]*}" && unmark "npm $1"; }
+npm_do() { local had=""; ! npm_there "$1" || had=1; npm install -g --silent --no-fund --no-audit --prefix "$HOME/.local" "$1" && { [[ $had ]] || mark "npm ${1%@[0-9]*}"; }; }
+npm_undo() { npm_there "$1" || return 0; marked "npm ${1%@[0-9]*}" || return 0; npm uninstall -g --silent --prefix "$HOME/.local" "${1%@[0-9]*}" && unmark "npm ${1%@[0-9]*}"; }
 
-# A release is taken only when its checksum is the one in the list. A newer one of yours is fine.
-binary_has() { [[ -x $HOME/.local/bin/$1 ]] || have "$1"; } # COMMAND URL SHA256 MEMBER
+# A release is taken only when its checksum is the one in the list. One of your own stays, whatever its version.
+binary_has() { # COMMAND URL SHA256 MEMBER
+  if made "binary $1"; then [[ -x $HOME/.local/bin/$1 && $(cat "$state/ours/binary-$1" 2>/dev/null) == "$3" ]]; else have "$1" && yours=yours; fi
+}
 binary_do() {
   local tmp; tmp=$(mktemp -d) || return 1
   (
@@ -37,7 +42,7 @@ binary_do() {
     [[ $(sum "$tmp/got") == "$3" ]] || { note "the checksum of $1 is wrong, not installed"; exit 1; }
     if [[ $4 != - ]]; then tar -xOzf "$tmp/got" --wildcards --no-wildcards-match-slash "$4" >"$tmp/bin" 2>/dev/null || tar -xOzf "$tmp/got" "./$4" >"$tmp/bin" || exit 1; else mv "$tmp/got" "$tmp/bin"; fi
     [[ -s $tmp/bin ]] && install -D -m 755 "$tmp/bin" "$HOME/.local/bin/$1"
-  ) && mark "binary $1"
+  ) && mark "binary $1" && mkdir -p "$state/ours" && echo "$3" >"$state/ours/binary-$1"
 }
 binary_undo() { [[ -e $HOME/.local/bin/$1 ]] || return 0; marked "binary $1" || return 0; rm -f -- "$HOME/.local/bin/$1" && unmark "binary $1"; }
 
@@ -47,8 +52,9 @@ gotool_undo() { gotool_has "$1" || return 0; marked "gotool $1" || return 0; rm 
 
 rust_has() { rustup toolchain list 2>/dev/null | grep -q "^$1-" && { [[ $1 != stable ]] || rustup component list --toolchain stable --installed 2>/dev/null | grep -q '^rust-analyzer'; }; }
 rust_do() {
+  local had=""; ! rustup toolchain list 2>/dev/null | grep -q "^$1-" || had=1
   if [[ $1 == stable ]]; then rustup -q default stable 2>/dev/null && rustup -q component add --toolchain stable rustfmt clippy rust-analyzer 2>/dev/null
-  else rustup -q toolchain install "$1" --profile minimal 2>/dev/null; fi && mark "rust $1"
+  else rustup -q toolchain install "$1" --profile minimal 2>/dev/null; fi && { [[ $had ]] || mark "rust $1"; }
 }
 rust_undo() { rust_has "$1" || return 0; marked "rust $1" || return 0; rustup -q toolchain uninstall "$1" 2>/dev/null && unmark "rust $1"; }
 
@@ -64,13 +70,12 @@ steps() {
   local item name url sha member
   if with mise "language versions"; then while read -r item; do step "$item" runtime "$item"; done < <(read_list tools/runtimes); fi
   if with uv "Python tools"; then
-    [[ $mode == remove ]] || pythons
+    pythons
     step "~/$venv, a Python 3.12 to work in" venv
     while IFS=$'\t' read -r name item; do
       # shellcheck disable=SC2086  # the second column is a list of arguments
       step "$name" uvtool "$name" $item
     done < <(read_list tools/python)
-    [[ $mode != remove ]] || pythons # last, because the tools run on them
   fi
   if with npm "Node tools"; then while read -r item; do step "$item" npm "$item"; done < <(read_list tools/node); fi
   while IFS=$'\t' read -r name item url sha member; do step "$name $item" binary "$name" "$url" "$sha" "$member"; done < <(read_list tools/binaries)

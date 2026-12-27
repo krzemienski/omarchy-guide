@@ -6,8 +6,8 @@ repo=$(cd "$(dirname "$0")/.." && pwd)
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 mkdir -p "$T/omarchy" "$T/r/setup/parts" "$T/r/setup/lists" "$T/home/.config/hypr" "$T/home/.config/omarchy-setup"
 sed "s#/usr/share/omarchy#$T/omarchy#" "$repo/setup.sh" >"$T/r/setup.sh"; chmod +x "$T/r/setup.sh"
-sed 's/^all_parts=(.*)$/all_parts=(one two)/' "$repo/setup/lib.sh" >"$T/r/setup/lib.sh"
-mkdir -p "$T/r/setup/files"
+sed 's/^all_parts=(.*)$/all_parts=(one two three)/' "$repo/setup/lib.sh" >"$T/r/setup/lib.sh"
+mkdir -p "$T/r/setup/files"; cp "$repo/setup/merge.jq" "$T/r/setup/"
 printf 'theirs = @@OMNIROUTE_HOST@@\ngone = @@TETHER_SETTINGS@@\nkept = 1\n' >"$T/r/setup/files/conf"
 echo '{"a":1,"deep":{"x":2,"y":3}}' >"$T/r/setup/files/ours.json"; echo '{"deep":{"z":[1]}}' >"$T/r/setup/files/more.json"
 cat >"$T/r/setup/parts/one.sh" <<'S'
@@ -29,7 +29,22 @@ curl() { while (($#)); do [[ $1 == -o ]] && echo program >"$2"; shift; done; }
 steps() { step "good" binary good-tool x "$(echo program | sha256sum | cut -c1-64)" -; step "tampered" binary bad-tool x 0000 -; }
 S
 } >"$T/r/setup/parts/two.sh"
+cat >"$T/r/setup/parts/three.sh" <<'S'
+about="third"
+recommended=no
+name_get() { cat "$HOME/$1" 2>/dev/null; }
+name_set() { [[ ! -e $HOME/stuck ]] && if [[ -n $1 ]]; then echo "$1" >"$HOME/$2"; else rm -f "$HOME/$2"; fi; }
+steps() {
+  step "outer" clone "$ORIGIN" outer
+  step "inner" clone "$ORIGIN" outer/custom/inner
+  step "name" value who "$WANT" name who
+  step "none before" value fresh "$WANT" name fresh
+  if needs "router" OMNIROUTE_URL; then step "router" json router.json .settings.json; fi
+}
+S
+echo '{"env":{"URL":"@@OMNIROUTE_URL@@"}}' >"$T/r/setup/files/router.json"
 export HOME=$T/home; unset XDG_STATE_HOME XDG_CONFIG_HOME
+touch "$T/gitconfig-start"
 passed=0 failed=0
 is() { if [[ $2 == "$3" ]]; then passed=$((passed + 1)); else failed=$((failed + 1)); printf 'FAIL %s\n  got:  %s\n  want: %s\n' "$1" "$2" "$3"; fi; }
 run() { "$T/r/setup.sh" "$@" </dev/null >"$T/out" 2>&1; code=$?; }
@@ -58,6 +73,26 @@ run --yes one; is "and kept before it is replaced" "$(tail -qn 1 "$HOME"/.local/
 run --yes two; is "a wrong checksum is not installed, and is named" "$code $(ls "$HOME/.local/bin") $(grep -c 'two: FAILED  tampered' "$T/out")" "1 good-tool 1"
 run --yes --remove all; is "all: only what was set up" "$code $(ls -A "$HOME/.local/bin")$(cat "$HOME/.local/state/omarchy-setup/parts")" "0 "
 run --yes --remove all; is "nothing left to remove" "$code" 0
+# what is yours stays yours
+export ORIGIN=$T/origin WANT=ours GIT_CONFIG_GLOBAL=$T/gitconfig
+git init -q "$ORIGIN"; echo custom/ >"$ORIGIN/.gitignore"; git -C "$ORIGIN" add .gitignore; git -C "$ORIGIN" -c user.name=t -c user.email=t@localhost commit -qm one
+json() { jq -cS . "$HOME/.settings.json"; }
+echo '{"b":"keep"}' >"$HOME/.settings.json"; echo me >"$HOME/who"
+run --yes three; is "clones, values, router" "$code $(cat "$HOME/who" "$HOME/fresh" | xargs) $(json)" '0 ours ours {"b":"keep","env":{"URL":"https://router.example:8443/x"}}'
+WANT=newer; run --yes three; is "an update brings our newer value" "$(cat "$HOME/who")" newer
+echo later >"$HOME/who"; WANT=newest; run --yes three; is "but not over one you set since" "$(cat "$HOME/who" "$HOME/fresh" | xargs) $(count yours)" "later newest 1"
+mv "$HOME/.config/omarchy-setup/private.conf" "$T/conf"; touch "$HOME/stuck"
+run --yes --remove three; is "a failed undo says so, and the part stays listed" "$code $(count FAILED) $(cat "$HOME/.local/state/omarchy-setup/parts")" "1 1 three"
+rm "$HOME/stuck"; run --yes --remove three; is "undo works again, without the private value too" "$code $(cat "$HOME/who") $([[ -e $HOME/fresh ]] && echo there) $(json) $([[ -e $HOME/outer ]] && echo there)" '0 later  {"b":"keep"} '
+mv "$T/conf" "$HOME/.config/omarchy-setup/private.conf"
+echo me >"$HOME/who"; git clone -q "$ORIGIN" "$HOME/outer"; mkdir "$HOME/outer/custom"; echo x >"$HOME/outer/custom/mine"
+run --yes three; run --yes --remove three; is "a clone that was there before stays, and so does the value" "$(cat "$HOME/outer/custom/mine" "$HOME/who" | xargs) $([[ -e $HOME/outer/custom/inner ]] && echo there)" "x me "
+mv "$HOME/outer" "$T/gone"; run --yes three; echo x >"$HOME/outer/custom/mine"; run --yes --remove three
+is "a clone of ours with files of yours in it stays" "$(cat "$HOME/outer/custom/mine")" x
+mkdir "$HOME/dots"; echo linked >"$HOME/dots/conf"; rm -f "$HOME/.conf"; ln -s dots/conf "$HOME/.conf"
+rm -rf "$HOME/.local/state/omarchy-setup"; run --yes one; run --yes --remove one; is "a link comes back as a link" "$(readlink "$HOME/.conf") $(cat "$HOME/.conf")" "dots/conf linked"
+is "no private value is left in /tmp" "$(find "${TMPDIR:-/tmp}" -maxdepth 1 -name 'tmp.*.src' -newer "$T/gitconfig-start" 2>/dev/null)" ""
+
 run bogus; is "unknown part" "$code" 2
 run --theme; is "theme without a name" "$code" 2
 

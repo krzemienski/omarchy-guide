@@ -6,13 +6,17 @@ installed=$HOME/.local/share/gnome-ways
 pieces=(apps tiling workspaces shortcuts touchpad touchscreen animations)
 
 on() { grep -qxF -- "$1" "$HOME/.local/state/gnome-ways/pieces" 2>/dev/null; }
-piece_has() { on "$1" && current; }
+chosen() { [[ -s $HOME/.local/state/gnome-ways/pieces ]]; } # an update keeps to the pieces that are on
+piece_has() {
+  if on "$1"; then current; else [[ $1 != apps || ! -d $HOME/.config/omarchy/plugins/nick.gnome-apps ]] && chosen && yours=yours; fi
+}
 piece_there() { on "$1" || { [[ $1 == apps ]] && [[ -d $HOME/.config/omarchy/plugins/nick.gnome-apps ]]; }; } # an older version
 current() { [[ -d $installed ]] && diff -rq -x lab -x .git -x .gitignore -x "*.md" -x gnome-apps "$here/gnome-ways" "$installed" >/dev/null && diff -rq -x .git "$here/share/gnome-apps/plugin" "$HOME/.config/omarchy/plugins/gnomeways.apps" >/dev/null; }
 
 # All pieces in one go: they are checked together, and one reload is enough.
-all_has() { local p; for p in "${pieces[@]}"; do on "$p" || return 1; done; current; }
+all_has() { chosen && current; }
 all_do() {
+  if chosen; then mapfile -t pieces <"$HOME/.local/state/gnome-ways/pieces"; fi
   "$ways" apply "${pieces[@]}" --yes --replace-own-keys && return
   # A gesture of your own on the same fingers is an error for Hyprland, and must not cost you the other pieces.
   local rest=() p; for p in "${pieces[@]}"; do [[ $p == touchpad ]] || rest+=("$p"); done

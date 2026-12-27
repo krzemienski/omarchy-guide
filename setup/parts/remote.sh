@@ -19,7 +19,7 @@ tunnel_do() {
   fi
   root bash "$HOME/tether/client/install-linux-client.sh" install "$settings"
 }
-tunnel_undo() { ! tunnel_has || root systemctl disable --now tether-client.service tether-heal.timer; }
+tunnel_undo() { ! systemctl is-enabled tether-client.service tether-heal.timer 2>/dev/null | grep -qx enabled || root systemctl disable --now tether-client.service tether-heal.timer; }
 
 steps() {
   if needs "SSH server" SSH_PUBLIC_KEY; then step "SSH server, with keys only" sshd "$(private SSH_PUBLIC_KEY)"; fi
