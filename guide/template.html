@@ -1,0 +1,368 @@
+<title>Omarchy setup guide</title>
+<meta name="claude:search" content="An interactive guide to the omarchy-guide repository, a setup for a fresh Omarchy 4 Linux desktop. Try the window shortcuts on a small live desktop, switch between ten animated black themes, pick parts and get the setup command, search every shortcut, package and plugin. Looks like a black tiling desktop with a bar on top; also a dotfiles tour or cheat sheet.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Martian+Mono:wdth,wght@87.5,400;87.5,600;100,700&display=swap">
+<style>
+/* Layout: the page is a desktop. Its bar is the navigation, its first window is a desktop you can drive, and it wears the theme you pick. */
+:root {
+  color-scheme: dark;
+  --bg: #000; --panel: #15110f; --line: #2b2623; --fg: #d9cbc1; --text: #fff; --muted: #8b7e78; --a: #f81ce5; --b: #ff8a3d;
+  --mono: "Martian Mono", ui-monospace, "JetBrains Mono", Menlo, monospace;
+  --sans: "Instrument Sans", system-ui, "Segoe UI", sans-serif;
+  --s1: 12px; --s2: 14px; --s3: 16px; --s4: 21px; --s5: clamp(24px, 3.4vw, 34px); --s6: clamp(30px, 5.4vw, 58px);
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 64px; }
+body { background: var(--bg); color: var(--fg); font: 400 var(--s3)/1.6 var(--sans); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.wrap { max-width: 1240px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+a { color: var(--text); text-decoration-color: var(--a); text-underline-offset: 3px; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--b); outline-offset: 2px; }
+h1, h2, h3 { color: var(--text); text-wrap: balance; margin: 0; font-family: var(--mono); font-stretch: 87.5%; line-height: 1.15; letter-spacing: -.02em; }
+h1 { font-size: var(--s6); font-weight: 700; }
+h2 { font-size: var(--s5); font-weight: 600; }
+h3 { font-size: var(--s3); font-weight: 600; }
+p { margin: 0; max-width: 66ch; }
+code, pre, kbd { font-family: var(--mono); font-stretch: 87.5%; font-size: .84em; }
+code { color: var(--text); overflow-wrap: anywhere; }
+pre { margin: 0; padding: 12px 14px; border: 1px solid var(--line); overflow-x: auto; line-height: 1.7; color: var(--text); }
+section { padding-block: clamp(48px, 8vw, 96px); display: grid; gap: 28px; }
+section > * { min-width: 0; }
+.lead { display: grid; gap: 12px; }
+
+.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 9; background: var(--bg); border-bottom: 1px solid var(--line); font: 400 var(--s1)/1 var(--mono); font-stretch: 87.5%; }
+.bar .wrap { display: flex; align-items: center; gap: 4px; height: 46px; }
+.bar nav { display: flex; gap: 2px; overflow-x: auto; min-width: 0; scrollbar-width: none; }
+.bar nav a { color: var(--fg); text-decoration: none; padding: 9px 10px; white-space: nowrap; }
+.bar nav a:hover { color: var(--text); }
+.bar nav a[aria-current] { background: var(--a); color: #000; }
+.bar .now { margin-left: auto; white-space: nowrap; padding-left: 12px; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) { .bar .now { display: none; } }
+
+.open { padding-block: clamp(32px, 5vw, 56px) 0; display: grid; gap: 28px; }
+.open .lead p { font-size: var(--s4); line-height: 1.45; max-width: 56ch; }
+
+/* the desktop */
+.stage { display: grid; gap: 14px; }
+.desk { position: relative; aspect-ratio: 16 / 9.4; max-width: 100%; border: 1px solid var(--line); overflow: hidden; background: #000; container-type: size; }
+.desk > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.top { position: absolute; inset: 0 0 auto; height: 5.4cqh; min-height: 15px; display: flex; align-items: center; gap: .9em; padding: 0 1.2em; background: #000; font: 400 clamp(7px, 1.9cqh, 12px)/1 var(--mono); z-index: 4; }
+.top i { font-style: normal; color: var(--muted); }
+.top i.on { color: #000; background: var(--a); padding: .35em .6em; }
+.top span { margin-left: auto; }
+.space { position: absolute; inset: 5.4cqh 0 0; transition: transform .28s cubic-bezier(.2, .7, .2, 1); }
+.win { position: absolute; display: flex; flex-direction: column; background: #000; border: 2px solid #333a; transition: left .22s cubic-bezier(.2, .7, .2, 1), top .22s cubic-bezier(.2, .7, .2, 1), width .22s cubic-bezier(.2, .7, .2, 1), height .22s cubic-bezier(.2, .7, .2, 1); overflow: hidden; font: 400 clamp(6.5px, 1.95cqh, 13px)/1.6 var(--mono); font-stretch: 87.5%; text-align: left; padding: 0; color: var(--fg); }
+.win.focus { border-image: linear-gradient(45deg, var(--a), var(--b)) 1; z-index: 2; }
+.win header { display: flex; justify-content: space-between; padding: .45em .9em; background: var(--panel); color: var(--text); flex: none; }
+.win header span { color: var(--muted); }
+.win .in { padding: .8em 1em; white-space: pre; overflow: hidden; flex: 1; }
+.win .in b { color: var(--a); font-weight: 400; } .win .in u { color: var(--b); text-decoration: none; } .win .in s { color: var(--muted); text-decoration: none; }
+.strip { position: absolute; inset: 5.4cqh 0 auto; height: 21cqh; display: flex; justify-content: center; align-items: center; gap: 1.6cqw; opacity: 0; pointer-events: none; transition: opacity .18s; z-index: 5; }
+.strip button { height: 13cqh; aspect-ratio: 16 / 9.4; padding: 0; border: 1px solid var(--line); background: #000c; position: relative; }
+.strip button.on { border: 2px solid var(--a); }
+.strip button span { position: absolute; background: var(--panel); border: 1px solid var(--muted); }
+.desk.over .strip { opacity: 1; pointer-events: auto; }
+.desk.over .space { transform: translateY(8.5cqh) scale(.74); }
+.desk.over::after { content: ""; position: absolute; inset: 0; background: #000a; z-index: 1; }
+.desk .space { z-index: 2; }
+.switch { position: absolute; inset: 0; margin: auto; width: max-content; height: max-content; max-width: 90%; display: flex; gap: 1cqw; padding: 1.6cqh; background: #000e; border: 1px solid var(--muted); z-index: 6; opacity: 0; pointer-events: none; transition: opacity .12s; font: 400 clamp(8px, 2.2cqh, 13px)/1 var(--mono); }
+.switch.show { opacity: 1; } .switch span { padding: 1.4em 1.2em; border: 2px solid transparent; } .switch span.on { border-color: var(--a); color: var(--text); }
+.said { min-height: 3.2em; color: var(--fg); }
+.said b { color: var(--text); font-weight: 600; }
+.caps { display: flex; flex-wrap: wrap; gap: 8px; }
+.cap { display: grid; gap: 7px; text-align: left; padding: 10px 12px; min-height: 44px; background: var(--panel); border: 1px solid var(--line); border-bottom-width: 3px; font-size: var(--s2); line-height: 1.2; }
+.cap:hover { border-color: var(--a); }
+.cap:active { border-bottom-width: 1px; transform: translateY(2px); }
+.cap kbd { color: var(--text); font-size: 12px; }
+
+.pick { display: flex; flex-wrap: wrap; gap: 8px; }
+.pick button { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 13px 0 10px; background: none; border: 1px solid var(--line); font: 400 var(--s1)/1 var(--mono); font-stretch: 87.5%; }
+.pick button::before { content: ""; width: 16px; height: 16px; background: linear-gradient(135deg, var(--pa) 50%, var(--pb) 50%); }
+.pick button[aria-pressed="true"] { border-color: var(--text); color: var(--text); background: var(--panel); }
+
+/* parts */
+.two { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 28px; align-items: start; }
+@media (max-width: 860px) { .two { grid-template-columns: minmax(0, 1fr); } }
+.list { display: grid; border-top: 1px solid var(--line); }
+.row { display: grid; grid-template-columns: 44px minmax(0, 1fr); border-bottom: 1px solid var(--line); }
+.row label { display: grid; place-items: center; cursor: pointer; }
+.row input { width: 18px; height: 18px; accent-color: var(--a); }
+.row button { text-align: left; background: none; border: 0; padding: 12px 10px 12px 4px; display: grid; gap: 3px; min-width: 0; }
+.row button b { font: 600 var(--s2)/1.3 var(--mono); font-stretch: 87.5%; color: var(--text); }
+.row button span { font-size: var(--s2); line-height: 1.4; color: var(--fg); }
+.row.on { background: var(--panel); }
+.row.on button b { color: var(--a); }
+.row em { font: 400 11px/1 var(--mono); color: var(--b); margin-left: 8px; }
+.detail { display: grid; gap: 16px; min-width: 0; }
+.detail > * { min-width: 0; }
+.detail .prose { display: grid; gap: 12px; } .detail .prose > * { min-width: 0; }
+.detail ul { margin: 0; padding-left: 1.1em; display: grid; gap: 7px; max-width: 66ch; } .detail li::marker { color: var(--a); }
+.group { display: grid; gap: 8px; }
+.group h4 { margin: 0; font: 400 var(--s1)/1.3 var(--mono); color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; max-height: 236px; overflow-y: auto; }
+.chips span { font: 400 var(--s1)/1.45 var(--mono); font-stretch: 87.5%; padding: 4px 8px; background: var(--panel); color: var(--fg); overflow-wrap: anywhere; }
+.command { position: sticky; bottom: 0; z-index: 3; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; background: #000; border: 1px solid var(--a); padding: 10px 10px 10px 14px; padding-bottom: max(10px, env(safe-area-inset-bottom, 0px)); }
+.command code { font-size: var(--s2); }
+.do { min-height: 44px; padding: 0 16px; background: var(--a); color: #000; border: 0; font: 600 var(--s2)/1 var(--mono); font-stretch: 87.5%; }
+.plain { min-height: 44px; padding: 0 14px; background: none; border: 1px solid var(--line); font-size: var(--s2); }
+.plain:hover { border-color: var(--a); }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* scenes */
+.scenes { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 10px; scrollbar-color: var(--muted) transparent; }
+.scene { flex: 0 0 min(100%, 440px); min-width: 0; scroll-snap-align: start; display: grid; gap: 8px; align-content: start; background: none; border: 0; padding: 0; text-align: left; }
+.scene video { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; display: block; background: var(--panel); border: 2px solid var(--line); }
+.scene[aria-pressed="true"] video { border-image: linear-gradient(45deg, var(--a), var(--b)) 1; }
+.scene b { font: 600 var(--s2)/1.3 var(--mono); font-stretch: 87.5%; color: var(--text); }
+.scene span { font-size: var(--s2); line-height: 1.45; }
+
+figure { margin: 0; display: grid; gap: 10px; min-width: 0; }
+figure img { width: 100%; height: auto; display: block; border: 1px solid var(--line); }
+figcaption { font-size: var(--s2); max-width: 60ch; }
+.shots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; align-items: start; }
+@media (max-width: 860px) { .shots { grid-template-columns: minmax(0, 1fr); } }
+
+/* keys */
+.find { width: 100%; min-height: 48px; padding: 0 14px; background: var(--panel); border: 1px solid var(--line); font: 400 16px/1 var(--mono); }
+.find::placeholder { color: var(--muted); }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: var(--s2); line-height: 1.45; }
+th { text-align: left; font: 400 var(--s1)/1.3 var(--mono); color: var(--muted); padding: 8px 14px 8px 0; }
+td { border-top: 1px solid var(--line); padding: 11px 14px 11px 0; vertical-align: top; min-width: 128px; overflow-wrap: anywhere; }
+td:first-child { color: var(--text); font-weight: 500; }
+td:nth-child(2) { color: var(--a); }
+.none { padding: 20px 0; }
+
+.steps { counter-reset: n; display: grid; gap: 20px; padding: 0; margin: 0; list-style: none; }
+.steps > li { counter-increment: n; display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 4px 12px; }
+.steps > li::before { content: counter(n); font: 700 var(--s4)/1.25 var(--mono); color: var(--a); grid-row: span 3; }
+.steps > li > * { min-width: 0; grid-column: 2; }
+.jobs { display: grid; border-top: 1px solid var(--line); }
+.jobs label { display: grid; grid-template-columns: 30px minmax(0, 14ch) minmax(0, 1fr); gap: 4px 14px; padding: 12px 0; border-bottom: 1px solid var(--line); cursor: pointer; font-size: var(--s2); }
+@media (max-width: 620px) { .jobs label { grid-template-columns: 30px minmax(0, 1fr); } .jobs label > :last-child { grid-column: 2; } }
+.jobs input { width: 18px; height: 18px; accent-color: var(--a); }
+.jobs label:has(:checked) { color: var(--muted); }
+.jobs b { color: var(--text); font-weight: 500; }
+footer { border-top: 1px solid var(--line); padding-block: 28px 44px; font-size: var(--s2); }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; } }
+</style>
+
+<div class="bar"><div class="wrap">
+  <nav aria-label="Sections"><a href="#desktop">desktop</a><a href="#parts">parts</a><a href="#themes">themes</a><a href="#shortcuts">shortcuts</a><a href="#install">install</a></nav>
+  <span class="now" id="now"></span>
+</div></div>
+
+<main>
+<div class="wrap open" id="desktop">
+  <div class="lead">
+    <h1>One script, a whole desktop</h1>
+    <p>This setup turns a fresh Omarchy 4 into a machine that moves like GNOME, dresses in animated black themes and comes with its tools installed. Drive it here first.</p>
+  </div>
+  <div class="stage">
+    <div class="desk" id="desk" role="img" aria-label="A small desktop that follows the shortcuts below">
+      <video id="wall" muted loop playsinline aria-hidden="true"></video>
+      <div class="top" id="top"></div>
+      <div class="space" id="space"></div>
+      <div class="strip" id="strip"></div>
+      <div class="switch" id="switch"></div>
+    </div>
+    <p class="said" id="said" aria-live="polite"></p>
+    <div class="caps" id="caps"></div>
+  </div>
+</div>
+
+<section class="wrap" id="parts">
+  <div class="lead"><h2>Pick your parts</h2><p>Each part installs, checks and removes on its own. Tick what you want and copy the command. Select a name to see everything in it.</p></div>
+  <div class="tools"><button class="plain" id="p-rec">Recommended</button><button class="plain" id="p-all">Everything</button><button class="plain" id="p-none">Nothing</button></div>
+  <div class="two"><div class="list" id="list"></div><div class="detail" id="detail" aria-live="polite"></div></div>
+  <div class="command"><code id="cmd"></code><button class="do" id="copy">Copy</button></div>
+</section>
+
+<section class="wrap" id="themes">
+  <div class="lead"><h2>Ten themes, 37 moving backgrounds</h2><p>Choose one and this page wears it. The real backgrounds are 4K; these are small copies. Select a background to put it on the desktop above.</p></div>
+  <div class="pick" id="pick"></div>
+  <p id="about"></p>
+  <div class="scenes" id="scenes" tabindex="0" aria-label="Backgrounds of this theme"></div>
+  <div class="tools"><button class="plain" id="prev">Previous</button><button class="plain" id="next">Next</button></div>
+  <div class="shots">
+    <figure><img src="@@OVERVIEW@@" width="1400" height="875" alt="The overview: a search field, a strip with three workspaces, and the windows of workspace 2 side by side" loading="lazy"><figcaption>The overview. Tap Super, or swipe up with three fingers. Drag a window to another workspace, or type to search.</figcaption></figure>
+    <figure><img src="@@MONITOR@@" width="1000" height="760" alt="The system monitor in the bar with its card open" loading="lazy"><figcaption>The system monitor. Point at a reading in the bar for its history and the programs behind it.</figcaption></figure>
+  </div>
+</section>
+
+<section class="wrap" id="shortcuts">
+  <div class="lead"><h2>Every shortcut</h2><p>The keys once every piece of the desktop part is on. A piece you leave out gives its keys back.</p></div>
+  <input class="find" id="find" type="search" placeholder="workspace, overview, Super+Left" aria-label="Search the shortcuts">
+  <div class="scroll"><table><thead><tr><th>To do this</th><th>Press</th><th>Piece</th><th>In GNOME</th></tr></thead><tbody id="keys"></tbody></table></div>
+  <p class="none" id="none" hidden>No shortcut has that word. Try the name of a key, or “window”.</p>
+</section>
+
+<section class="wrap" id="install">
+  <div class="lead"><h2>Install, check, undo</h2><p>You need Omarchy 4, installed and logged in once. Run it in a terminal, because it asks for your password.</p></div>
+  <div class="two">
+    <ol class="steps">
+      <li><h3>Get it</h3><pre>git clone https://github.com/krzemienski/omarchy-guide ~/omarchy-guide
+cd ~/omarchy-guide</pre></li>
+      <li><h3>Look first</h3><p>This says what would happen and changes nothing.</p><pre>./setup.sh --dry-run</pre></li>
+      <li><h3>Set it up</h3><p>If it stops halfway, run it again. What is already right is left alone.</p><pre id="cmd2"></pre></li>
+      <li><h3>Compare at any time</h3><p>“Yours” in the result marks something you had or changed. It stays.</p><pre>./setup.sh --check</pre></li>
+      <li><h3>Take a part out</h3><p>Your earlier files and settings come back.</p><pre>./setup.sh --remove shell</pre></li>
+    </ol>
+    <div class="detail"><h3>What only you can do afterwards</h3><div class="jobs" id="jobs"></div></div>
+  </div>
+</section>
+</main>
+<footer><div class="wrap"><a href="https://github.com/krzemienski/omarchy-guide">krzemienski/omarchy-guide on GitHub</a><span>MIT. Not affiliated with Omarchy, GNOME or Vercel.</span></div></footer>
+
+<script type="application/json" id="data">@@DATA@@</script>
+<script>
+(() => {
+const D = JSON.parse(document.getElementById("data").textContent), $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const keep = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* themes: the page wears one */
+let theme = D.themes.find(t => t.id === keep.get("theme")) || D.themes[0];
+const seen = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && !still ? e.target.play().catch(() => {}) : e.target.pause()), { threshold: .2 });
+function film(v, src) { if (src) { v.preload = "auto"; v.src = src; seen.observe(v); } }
+function wear(t) {
+  theme = t; keep.set("theme", t.id);
+  const r = document.documentElement.style;
+  for (const [k, v] of Object.entries({ "--a": t.a, "--b": t.b, "--fg": t.fg, "--text": t.text, "--muted": t.muted, "--panel": t.panel })) r.setProperty(k, v);
+  document.querySelectorAll("#pick button").forEach(b => b.setAttribute("aria-pressed", b.dataset.id === t.id));
+  $("about").textContent = `${t.about}. ${t.scenes.length} backgrounds.`;
+  $("scenes").querySelectorAll("video").forEach(v => seen.unobserve(v));
+  $("scenes").replaceChildren(...t.scenes.map(([name, said, src], i) => {
+    const v = el("video", { muted: true, loop: true, playsInline: true }); v.setAttribute("aria-hidden", "true"); film(v, src);
+    const b = el("button", { className: "scene", type: "button" }, v, el("b", { textContent: `${i + 1}. ${name}` }), el("span", { textContent: said }));
+    b.onclick = () => paper(i); return b;
+  }));
+  $("scenes").scrollLeft = 0; paper(0); command();
+}
+function paper(i) {
+  film($("wall"), theme.scenes[i][2]);
+  [...$("scenes").children].forEach((b, n) => b.setAttribute("aria-pressed", n === i));
+}
+$("pick").append(...D.themes.map(t => {
+  const b = el("button", { type: "button", textContent: t.id }); b.dataset.id = t.id;
+  b.style.setProperty("--pa", t.a); b.style.setProperty("--pb", t.b); b.onclick = () => wear(t); return b;
+}));
+function turn(d) { const s = $("scenes"), w = s.firstElementChild.offsetWidth + 14; s.scrollTo({ left: (Math.round(s.scrollLeft / w) + d) * w, behavior: still ? "auto" : "smooth" }); }
+$("prev").onclick = () => turn(-1); $("next").onclick = () => turn(1);
+$("scenes").onkeydown = e => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); turn(e.key === "ArrowRight" ? 1 : -1); } };
+
+/* the desktop: workspaces of windows, one spare at the end */
+const inside = {
+  Terminal: `<b>~/omarchy-guide</b> <u>main</u> ❯ ./setup.sh --check\n\n== desktop\n  <b>ok</b>       apps\n  <b>ok</b>       tiling\n  <b>ok</b>       workspaces\n== monitor\n  <b>ok</b>       system monitor on the bar\n== themes\n  <b>ok</b>       hyper-black\n  <u>yours</u>    hyper-ember is on\n\n<b>~/omarchy-guide</b> <u>main</u> ❯ `,
+  Editor: `<s>1</s>  <u>about</u>=<b>"dictation with Superwhisper"</b>\n<s>2</s>  <u>recommended</u>=yes\n<s>3</s>\n<s>4</s>  steps() {\n<s>5</s>    step <b>"hold to talk: Ctrl+D"</b> \\\n<s>6</s>      value superwhisper-hold <b>"Ctrl+D"</b>\n<s>7</s>  }`,
+  Files: `<s>docs/</s>\n<s>gnome-ways/</s>\n<s>guide/</s>\n<s>setup/</s>\n<s>share/</s>\n<s>tools/</s>\nREADME.md\n<b>setup.sh</b>`,
+  Browser: `<u>themes.omarchy.org</u>\n\n<s>Search themes</s>\n\n<b>▇▇▇▇</b>  <u>▇▇▇▇</u>  ▇▇▇▇\n<b>▇▇▇▇</b>  <u>▇▇▇▇</u>  ▇▇▇▇`,
+};
+let id = 0; const win = app => ({ id: ++id, app, at: "tile" });
+let spaces, at, recent, over;
+const fresh = () => { spaces = [[win("Terminal"), win("Editor")], [win("Browser"), win("Files")], []]; at = 0; recent = [spaces[0][0], spaces[0][1], spaces[1][0], spaces[1][1]]; over = false; };
+const top = () => recent.find(w => spaces[at].includes(w));
+const boxes = list => {
+  const g = 1.4, free = list.filter(w => w.at === "tile"), pins = { left: [g, 50 - g / 2], right: [50 + g / 2, 100 - g], max: [0, 100] };
+  return list.map(w => {
+    let l, r; const m = w.at === "max" ? 0 : g * 1.6;
+    if (pins[w.at]) [l, r] = pins[w.at];
+    else {
+      const pinned = list.find(o => o.at === "left" || o.at === "right"), from = pinned?.at === "left" ? 50 + g / 2 : g, to = pinned?.at === "right" ? 50 - g / 2 : 100 - g;
+      const n = free.length, i = free.indexOf(w), one = (to - from - g * (n - 1)) / n; l = from + i * (one + g); r = l + one;
+    }
+    return { l, w: r - l, t: m, h: 100 - 2 * m };
+  });
+};
+function draw() {
+  while (spaces.length > 1 && !spaces.at(-1).length && !spaces.at(-2).length) spaces.pop();
+  if (spaces.at(-1).length) spaces.push([]);
+  at = Math.min(at, spaces.length - 1);
+  const list = spaces[at], b = boxes(list), f = top(), old = new Map([...$("space").children].map(n => [+n.dataset.id, n]));
+  list.forEach((w, i) => {
+    let n = old.get(w.id); old.delete(w.id);
+    if (!n) { n = el("div", { className: "win", innerHTML: `<header>${w.app}<span>– □ ×</span></header><div class="in">${inside[w.app]}</div>` }); n.dataset.id = w.id; n.onclick = () => { front(w); over = false; draw(); }; $("space").append(n); }
+    Object.assign(n.style, { left: b[i].l + "%", width: b[i].w + "%", top: b[i].t + "%", height: b[i].h + "%" });
+    n.classList.toggle("focus", w === f); n.style.zIndex = w === f ? 3 : w.at === "max" ? 1 : 2;
+  });
+  old.forEach(n => n.remove());
+  $("desk").classList.toggle("over", over);
+  $("top").replaceChildren(...spaces.map((_, i) => el("i", { textContent: i + 1, className: i === at ? "on" : "" })), el("span", { textContent: "cpu 7%   mem 31%   ↓ 1.2 MB/s   86%" }));
+  $("strip").replaceChildren(...spaces.map((s, i) => {
+    const bx = boxes(s), t = el("button", { type: "button", className: i === at ? "on" : "", ariaLabel: `Workspace ${i + 1}`, tabIndex: over ? 0 : -1 }, ...s.map((_, k) => { const m = el("span"); Object.assign(m.style, { left: bx[k].l + "%", width: bx[k].w + "%", top: "6%", height: "88%" }); return m; }));
+    t.onclick = () => { at = i; draw(); say(`Workspace ${i + 1}.`); }; return t;
+  }));
+}
+const front = w => { recent = [w, ...recent.filter(o => o !== w)]; };
+const say = (what, how = "") => { $("said").replaceChildren(el("b", { textContent: what }), how ? " " + how : ""); };
+let timer;
+const acts = [
+  ["Super + ←", "left half", () => { const w = top(); if (!w) return empty(); w.at = "left"; spaces[at].forEach(o => { if (o !== w && o.at !== "tile") o.at = "tile"; }); say(`${w.app} takes the left half.`, "The others share the rest."); }],
+  ["Super + →", "right half", () => { const w = top(); if (!w) return empty(); w.at = "right"; spaces[at].forEach(o => { if (o !== w && o.at !== "tile") o.at = "tile"; }); say(`${w.app} takes the right half.`, "The others share the rest."); }],
+  ["Super + ↑", "maximize", () => { const w = top(); if (!w) return empty(); w.at = "max"; say(`${w.app} fills the screen.`, "Super + ↓ brings it back."); }],
+  ["Super + ↓", "restore", () => { const w = top(); if (!w) return empty(); w.at = "tile"; say(`${w.app} is back in its tile.`); }],
+  ["Super + Space", "last app", () => {
+    if (recent.length < 2) return say("There is only one app open."); const w = recent[1]; front(w); at = spaces.findIndex(s => s.includes(w));
+    $("switch").replaceChildren(...recent.slice().sort((a, b) => (b === recent[1]) - (a === recent[1]) || 0).map(o => el("span", { textContent: o.app, className: o === w ? "on" : "" })));
+    $("switch").classList.add("show"); clearTimeout(timer); timer = setTimeout(() => $("switch").classList.remove("show"), 700);
+    say(`${w.app}, the app you used before.`, "Hold Super and press Space again to step further.");
+  }],
+  ["Ctrl + →", "next workspace", () => { if (at === spaces.length - 1) return say("This is the last workspace.", "One empty workspace always waits at the end."); at++; say(`Workspace ${at + 1}.`, spaces[at].length ? "" : "An empty one always waits at the end."); }],
+  ["Ctrl + ←", "previous workspace", () => { if (!at) return say("This is the first workspace."); at--; say(`Workspace ${at + 1}.`); }],
+  ["Super + Shift + →", "take the window along", () => { const w = top(); if (!w) return empty(); if (at === spaces.length - 1) return say("This is the last workspace."); spaces[at] = spaces[at].filter(o => o !== w); at++; w.at = "tile"; spaces[at].push(w); say(`${w.app} came along to workspace ${at + 1}.`); }],
+  ["Super", "overview", () => { over = !over; say(over ? "The overview." : "Back to the windows.", over ? "Pick a workspace on the strip, or a window. Super again closes it." : ""); }, true],
+  ["Alt + F4", "close", () => { const w = top(); if (!w) return empty(); spaces[at] = spaces[at].filter(o => o !== w); recent = recent.filter(o => o !== w); say(`${w.app} is closed.`, "“Start again” reopens everything."); }],
+  ["Start again", "all windows back", () => { fresh(); say("Four windows on two workspaces.", "Press a key below."); }],
+];
+const empty = () => say("No window here.", "Ctrl + ← goes back to one.");
+$("caps").append(...acts.map(([k, what, run, stays]) => { const b = el("button", { type: "button", className: "cap" }, el("kbd", { textContent: k }), what); b.onclick = () => { if (!stays) over = false; run(); draw(); }; return b; }));
+
+/* parts */
+const rec = D.parts.filter(p => p.rec).map(p => p.id), every = D.parts.map(p => p.id);
+let on = new Set((keep.get("parts") || rec).filter(p => every.includes(p))), look = "desktop";
+function command() {
+  const same = l => l.length === on.size && l.every(p => on.has(p)), pick = same(rec) ? "" : same(every) ? " all" : " " + every.filter(p => on.has(p)).join(" ");
+  const t = on.has("themes") && theme.id !== "hyper-black" ? ` --theme ${theme.id}` : "", c = on.size ? `./setup.sh${pick}${t}` : "";
+  $("cmd").textContent = c || "Tick at least one part."; $("copy").disabled = !c; $("cmd2").textContent = c || "./setup.sh";
+}
+function show(p) {
+  look = p; const d = D.parts.find(x => x.id === p);
+  document.querySelectorAll(".row").forEach(r => r.classList.toggle("on", r.dataset.id === p));
+  $("detail").replaceChildren(el("h3", { textContent: p }), el("div", { className: "prose", innerHTML: d.prose }), ...d.contents.map(([h, l]) => el("div", { className: "group" }, el("h4", { textContent: `${h}, ${l.length}` }), el("div", { className: "chips", tabIndex: l.length > 40 ? 0 : -1 }, ...l.map(x => el("span", { textContent: x }))))));
+}
+$("list").append(...D.parts.map(p => {
+  const c = el("input", { type: "checkbox", id: "part-" + p.id, checked: on.has(p.id), ariaLabel: "Install " + p.id }); c.onchange = () => { c.checked ? on.add(p.id) : on.delete(p.id); keep.set("parts", [...on]); command(); };
+  const name = el("b", { textContent: p.id }); if (!p.rec) name.append(el("em", { textContent: "by name only" }));
+  const b = el("button", { type: "button" }, name, el("span", { textContent: p.about })); b.onclick = () => { show(p.id); if (innerWidth < 861) $("detail").scrollIntoView({ block: "start" }); };
+  const r = el("div", { className: "row" }, el("label", {}, c), b); r.dataset.id = p.id; return r;
+}));
+const tick = l => () => { on = new Set(l); keep.set("parts", l); every.forEach(p => $("part-" + p).checked = on.has(p)); command(); };
+$("p-rec").onclick = tick(rec); $("p-all").onclick = tick(every); $("p-none").onclick = tick([]);
+$("copy").onclick = async () => {
+  const b = $("copy"); try { await navigator.clipboard.writeText($("cmd").textContent); b.textContent = "Copied"; } catch { getSelection().selectAllChildren($("cmd")); b.textContent = "Selected"; }
+  setTimeout(() => b.textContent = "Copy", 1400);
+};
+
+/* shortcuts */
+const norm = s => s.toLowerCase().replace(/\s*\+\s*/g, "+");
+$("keys").append(...D.keys.map(([a, now, piece, gnome]) => { const r = el("tr", {}, ...[a, now, piece, gnome].map(t => el("td", { textContent: t.replace(/`(?=[a-z])|(?<=[a-z"])`/g, "") }))); r.dataset.t = norm(r.textContent); return r; }));
+$("find").oninput = () => { const w = norm($("find").value).split(/\s+/); let n = 0; for (const r of $("keys").children) { r.hidden = !w.every(x => r.dataset.t.includes(x)); n += !r.hidden; } $("none").hidden = n > 0; };
+
+/* afterwards */
+const done = new Set(keep.get("done") || []);
+$("jobs").append(...D.after.map(([a, b], i) => { const c = el("input", { type: "checkbox", id: "job-" + i, checked: done.has(i) }); c.onchange = () => { c.checked ? done.add(i) : done.delete(i); keep.set("done", [...done]); }; return el("label", {}, c, el("b", { innerHTML: a }), el("span", { innerHTML: b })); }));
+
+/* bar */
+const clock = () => $("now").textContent = new Date().toLocaleString("en-US", { weekday: "long", hour: "numeric", minute: "2-digit" });
+clock(); setInterval(clock, 10000);
+const links = [...document.querySelectorAll(".bar nav a")], where = links.map(a => document.querySelector(a.getAttribute("href")));
+const mark = () => { let n = 0; where.forEach((s, i) => { if (s.getBoundingClientRect().top < innerHeight * .4) n = i; }); links.forEach((a, i) => i === n ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current")); };
+addEventListener("scroll", mark, { passive: true });
+
+fresh(); draw(); say("Four windows on two workspaces.", "Press a key below."); wear(theme); show(look); mark();
+})();
+</script>

@@ -9,6 +9,7 @@ For people and coding agents who want to change something here. What each part d
 - The desktop pieces and their safety net: [gnome-ways/gnome-ways](../gnome-ways/gnome-ways). A piece is one Lua file, plus its list of keys in `gnome-ways/pieces/`.
 - Colours: `share/hyper-themes/palettes/`. Everything else in `share/hyper-themes` that carries a colour is generated, except the Ghostty shaders, and `python3 tools/hyper-themes/generate.py --check` fails when a generated file was edited by hand.
 - Backgrounds: [tools/hyper-anim](../tools/hyper-anim/README.md).
+- The interactive guide: `guide/`. It is made from the lists, the docs and the palettes, so run `guide/media.sh DIR` (only when a background changed) and `python3 guide/build.py --media DIR` after changing them.
 - One repository per theme, for the Omarchy theme store: `tools/theme-store/`.
 
 ## Decisions
