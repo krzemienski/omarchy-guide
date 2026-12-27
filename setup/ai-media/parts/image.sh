@@ -4,7 +4,7 @@ comfy_tag=v0.50.0 comfy_commit=908b255d84823bcd8449ce149bdd1ef3706a6490
 comfy_home=/srv/ai comfy_url=http://127.0.0.1:8188
 image_models=(zimage krea sdxl sdxl-lora flux)
 
-as_comfy() { root -u comfyui env HOME=$comfy_home/user UV_CACHE_DIR=$comfy_home/.cache/uv UV_PYTHON_INSTALL_DIR=$comfy_home/python "$@"; }
+as_comfy() { root -u comfyui env -C $comfy_home HOME=$comfy_home/user UV_CACHE_DIR=$comfy_home/.cache/uv UV_PYTHON_INSTALL_DIR=$comfy_home/python "$@"; }
 comfy_up() { curl -sf -m 5 "$comfy_url/api/system_stats" >/dev/null; }
 comfy_locked() { [[ $(cat "$comfy_home/ComfyUI/.venv/ai-media.lock.sha256" 2>/dev/null) == "$(sha256sum <"$KIT/comfy/requirements.lock")" ]]; }
 

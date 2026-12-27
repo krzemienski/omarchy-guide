@@ -4,9 +4,11 @@ ssh_conf=/etc/ssh/sshd_config.d/05-remote-control.conf
 undo_unit=ai-media-ssh-undo
 
 logins_since() { journalctl -u sshd --since "@$1" --no-pager 2>/dev/null | grep -c "Accepted publickey for $USER "; }
-password_refused() {
-  ssh -o BatchMode=yes -o PubkeyAuthentication=no -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-    "$USER@localhost" true 2>&1 | grep -q 'Permission denied (publickey)'
+password_refused() { # ssh itself fails here, as it should, so look at what it says
+  local answer
+  answer=$(ssh -o BatchMode=yes -o PubkeyAuthentication=no -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+    "$USER@localhost" true 2>&1)
+  [[ $answer == *"Permission denied (publickey)"* ]]
 }
 
 setup_ssh() {

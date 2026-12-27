@@ -56,11 +56,12 @@ setup_ollama() {
   if root test -d "$ollama_store/blobs"; then ok "$ollama_store"; else
     root test -d "$ollama_store" || root btrfs subvolume create "$ollama_store" >/dev/null || return 1
     root systemctl stop ollama
-    for name in manifests blobs; do
+    for name in metadata manifests-v2 manifests blobs; do # blobs last: they mark the copy as finished
       if root test -d "/var/lib/ollama/$name"; then
         root cp -a --reflink=always "/var/lib/ollama/$name" "$ollama_store/" || return 1
-      else root mkdir "$ollama_store/$name"; fi
+      fi
     done
+    root mkdir -p "$ollama_store/blobs"
     root chown -R ollama:ollama "$ollama_store"
     root chmod 755 "$ollama_store"
     restart=true
