@@ -16,7 +16,6 @@ current() { [[ -d $installed ]] && diff -rq -x lab -x .git -x .gitignore -x "*.m
 # All pieces in one go: they are checked together, and one reload is enough.
 all_has() { chosen && current; }
 all_do() {
-  if chosen; then mapfile -t pieces <"$HOME/.local/state/gnome-ways/pieces"; fi
   "$ways" apply "${pieces[@]}" --yes --replace-own-keys && return
   # A gesture of your own on the same fingers is an error for Hyprland, and must not cost you the other pieces.
   local rest=() p; for p in "${pieces[@]}"; do [[ $p == touchpad ]] || rest+=("$p"); done
@@ -28,6 +27,7 @@ all_undo() { [[ ! -s $HOME/.local/state/gnome-ways/pieces ]] || "$ways" undo --y
 
 steps() {
   if [[ $mode == check ]]; then for p in "${pieces[@]}"; do step "$p" piece "$p"; done; return; fi
+  if chosen; then mapfile -t pieces <"$HOME/.local/state/gnome-ways/pieces"; fi
   if [[ $mode == dry ]]; then "$ways" apply "${pieces[@]}" --dry-run 2>&1 | grep 'covered by' | sed 's/^/    a shortcut of yours gets a new meaning: /'; fi
   step "gnome-ways: ${pieces[*]}" all
 }
