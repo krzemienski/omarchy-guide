@@ -1,0 +1,236 @@
+{
+ "zimage": {
+  "prompt": [
+   [
+    "57:27",
+    "text"
+   ]
+  ],
+  "seed": [
+   [
+    "57:3",
+    "seed"
+   ]
+  ],
+  "width": [
+   [
+    "57:13",
+    "width"
+   ]
+  ],
+  "height": [
+   [
+    "57:13",
+    "height"
+   ]
+  ]
+ },
+ "krea": {
+  "prompt": [
+   [
+    "30:6",
+    "text"
+   ]
+  ],
+  "seed": [
+   [
+    "30:3",
+    "seed"
+   ]
+  ],
+  "width": [
+   [
+    "30:5",
+    "width"
+   ]
+  ],
+  "height": [
+   [
+    "30:5",
+    "height"
+   ]
+  ]
+ },
+ "sdxl": {
+  "prompt": [
+   [
+    "10",
+    "text"
+   ]
+  ],
+  "seed": [
+   [
+    "12",
+    "seed"
+   ]
+  ],
+  "width": [
+   [
+    "13",
+    "width"
+   ]
+  ],
+  "height": [
+   [
+    "13",
+    "height"
+   ]
+  ]
+ },
+ "sdxl-lora": {
+  "prompt": [
+   [
+    "10",
+    "text"
+   ]
+  ],
+  "seed": [
+   [
+    "12",
+    "seed"
+   ]
+  ],
+  "width": [
+   [
+    "13",
+    "width"
+   ]
+  ],
+  "height": [
+   [
+    "13",
+    "height"
+   ]
+  ]
+ },
+ "flux-edit": {
+  "image": [
+   [
+    "11",
+    "image"
+   ]
+  ],
+  "prompt": [
+   [
+    "4",
+    "text"
+   ]
+  ],
+  "seed": [
+   [
+    "7",
+    "seed"
+   ]
+  ]
+ },
+ "wan5b-t2v": {
+  "prompt": [
+   [
+    "6",
+    "text"
+   ]
+  ],
+  "seed": [
+   [
+    "3",
+    "seed"
+   ]
+  ],
+  "width": [
+   [
+    "55",
+    "width"
+   ]
+  ],
+  "height": [
+   [
+    "55",
+    "height"
+   ]
+  ],
+  "frames": [
+   [
+    "55",
+    "length"
+   ]
+  ]
+ },
+ "ltx25-t2v": {
+  "prompt": [
+   [
+    "405:364",
+    "text"
+   ]
+  ],
+  "seed": [
+   [
+    "405:339",
+    "noise_seed"
+   ]
+  ],
+  "width": [
+   [
+    "405:372",
+    "value"
+   ]
+  ],
+  "height": [
+   [
+    "405:360",
+    "value"
+   ]
+  ],
+  "frames": [
+   [
+    "405:356",
+    "length"
+   ],
+   [
+    "405:366",
+    "frames_number"
+   ]
+  ]
+ },
+ "ltx25-i2v": {
+  "image": [
+   [
+    "395",
+    "image"
+   ]
+  ],
+  "prompt": [
+   [
+    "398:364",
+    "text"
+   ]
+  ],
+  "seed": [
+   [
+    "398:339",
+    "noise_seed"
+   ]
+  ],
+  "width": [
+   [
+    "398:372",
+    "value"
+   ]
+  ],
+  "height": [
+   [
+    "398:360",
+    "value"
+   ]
+  ],
+  "frames": [
+   [
+    "398:356",
+    "length"
+   ],
+   [
+    "398:366",
+    "frames_number"
+   ]
+  ]
+ }
+}
