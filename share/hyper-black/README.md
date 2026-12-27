@@ -20,8 +20,8 @@ For Hyper's exact look (white `#FFFFFF` text and a pink `#F81CE5` cursor), insta
 already have the theme from the command above, add `--force`, which replaces that copy:
 
 ```bash
-git clone https://github.com/krzemienski/gnome-ways ~/gnome-ways
-~/gnome-ways/share/hyper-black/install.sh --apply     # add --agents for the coding-agent themes too
+git clone https://github.com/krzemienski/omarchy-guide ~/omarchy-guide
+~/omarchy-guide/share/hyper-black/install.sh --apply     # add --agents for the coding-agent themes too
 ```
 
 ## Backgrounds

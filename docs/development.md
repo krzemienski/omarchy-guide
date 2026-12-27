@@ -1,16 +1,25 @@
-# Working on gnome-ways
+# Working on this repository
 
 For people and coding agents who want to change something here. What each part does is in its own README; this page has the reasons and the limits that the code cannot show.
 
 ## Where to start
 
-- What the main installer asks of each part: [install.sh](../install.sh).
+- The setup: [setup.sh](../setup.sh), the kinds of step in [setup/lib.sh](../setup/lib.sh), and one file per part in `setup/parts/`. A part lists its steps once. The same line installs, checks, previews and undoes, so the four cannot drift apart.
+- To add a program, add a line to a list in `setup/lists/`. To add a part, add a file in `setup/parts/` and its name to `all_parts`, and describe it in the README and in [parts.md](parts.md); a test looks for both.
 - The desktop pieces and their safety net: [gnome-ways/gnome-ways](../gnome-ways/gnome-ways). A piece is one Lua file, plus its list of keys in `gnome-ways/pieces/`.
 - Colours: `share/hyper-themes/palettes/`. Everything else in `share/hyper-themes` that carries a colour is generated, except the Ghostty shaders, and `python3 tools/hyper-themes/generate.py --check` fails when a generated file was edited by hand.
 - Backgrounds: [tools/hyper-anim](../tools/hyper-anim/README.md).
 - One repository per theme, for the Omarchy theme store: `tools/theme-store/`.
 
 ## Decisions
+
+**A step is done when its own check passes afterwards**, not when its command ended without an error. `--check` is that same check, so it can also compare a machine that was set up by hand.
+
+**Nothing personal is in the repository.** `.gitignore` is an allow-list: a new file at the top is left out until it is named there. Personal values live in one file on the machine, keys in the desktop keyring, and `tools/check-private.sh` looks for both before a commit. Run it every time.
+
+**Omarchy's own command first**, a file of ours second. Its commands follow Omarchy's updates; a copied file does not.
+
+**Removing leaves packages.** Other programs may need them by then, and pacman cannot tell why one was wanted.
 
 **Pieces, not a distribution.** Everything can be added and removed one by one and is written inside the home folder. Replacing Omarchy's own files instead would break with every Omarchy update.
 
@@ -41,4 +50,12 @@ For people and coding agents who want to change something here. What each part d
 
 ## Tests
 
-The commands are in the [README](../README.md#make-it-yours). They cover installers, generators and the monitor, and need no special machine. The desktop pieces were tested with real key presses in a virtual Omarchy that is not part of this repository. If you change one, start with `--dry-run`, then try it in a virtual machine, or with the console rescue from the README at hand.
+```bash
+tests/test-setup.sh                         # the setup itself, in a throwaway home (seconds)
+tools/check-private.sh                      # nothing personal, no keys
+python3 tools/hyper-themes/generate.py --check
+tools/hyper-themes/tests/test-install.sh    # the theme installer
+tools/agent-themes/test-install             # themes for the other agents
+```
+
+They need no special machine. Whether everything installs was tried in a clean Arch container with Omarchy's package list, and the desktop with real key presses in a virtual Omarchy. Neither is part of this repository. If you change a desktop piece, start with `--dry-run`, then try it in a virtual machine, or with the console rescue from the [README](../README.md#if-something-goes-wrong) at hand.

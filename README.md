@@ -12,7 +12,8 @@ You need Omarchy 4, installed and logged in once.
 git clone https://github.com/krzemienski/omarchy-guide ~/omarchy-guide
 cd ~/omarchy-guide
 ./setup.sh --dry-run     # says what it would do, changes nothing
-./setup.sh               # shows the parts, asks once, then does it
+./setup.sh               # the recommended parts: shows them, asks once, then does it
+./setup.sh all           # or everything, also the large downloads
 ```
 
 Run it in a terminal: it asks for your password when it installs packages. If it stops halfway, run it again; what is already right is left alone. Then do the few things only you can do: [After the setup](docs/after-setup.md).
@@ -29,9 +30,27 @@ To choose for yourself:
 
 ## The parts
 
-@@PARTS@@
+| Part | What you get |
+|---|---|
+| [`packages`](docs/parts.md#packages) | about 60 developer packages: command line tools, containers and clouds, languages, editors |
+| [`tools`](docs/parts.md#tools) | what pacman does not have: Python and Node tools, more language versions, checked GitHub releases |
+| [`shell`](docs/parts.md#shell) | zsh with oh-my-zsh and powerlevel10k, Ghostty, Hack Nerd Font, larger text |
+| [`desktop`](docs/parts.md#desktop) | GNOME-style shortcuts, tiling, app switcher, overview, touchpad and touchscreen gestures |
+| [`bar`](docs/parts.md#bar) | 12-hour clock with five cities, solid background, battery in percent |
+| [`monitor`](docs/parts.md#monitor) | processor, memory, network, disk, sensors and battery in the bar |
+| [`themes`](docs/parts.md#themes) | the ten Hyper themes, also for Ghostty, Oh My Pi, Claude Code and VS Code |
+| [`agents`](docs/parts.md#agents) | eleven coding agents, their settings, 55 Claude Code plugins, your own router and skills |
+| [`dictation`](docs/parts.md#dictation) | hold Ctrl+D and talk |
+| [`apps`](docs/parts.md#apps) | the Hyper terminal, and AppImages that install like real apps |
+| **Only when you name them, or with `all`** | |
+| [`ai`](docs/parts.md#ai) | CUDA, PyTorch, Jupyter and Ollama with four models, on an NVIDIA card (27 GB of models) |
+| [`remote`](docs/parts.md#remote) | SSH with keys only, and a tunnel to your own relay server |
+| [`library`](docs/parts.md#library) | 279 more dark moving themes from the community (26 GB) |
+| [`hardware`](docs/parts.md#hardware) | access to a Shure MV7+ microphone |
 
-What each one changes, why, and how to do it by hand: [docs/parts.md](docs/parts.md).
+![The system monitor](docs/images/monitor.jpg)
+
+What each one changes and why: [docs/parts.md](docs/parts.md).
 
 ## Check, update, undo
 

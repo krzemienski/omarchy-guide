@@ -1,4 +1,4 @@
-about="coding agents (Claude Code, Oh My Pi, OpenCode, Codex, Gemini and more), their settings, and 56 Claude Code plugins"
+about="coding agents (Claude Code, Oh My Pi, OpenCode, Codex, Gemini and more), their settings, and 55 Claude Code plugins"
 recommended=yes
 # You sign in to each agent yourself. With OMNIROUTE_URL set they all use your own router, and its key
 # comes from the desktop keyring. No key is ever written to a file. The plugins: setup/lists/claude-plugins.

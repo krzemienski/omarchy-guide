@@ -10,7 +10,7 @@ videos. Scene 1 is what you get when you switch to the theme; `omarchy theme bg 
 Hyper's pink over flat black. Main colour `#F81CE5`, second colour `#FF8A3D`.
 
 ```bash
-./install.sh themes --theme hyper-black
+./setup.sh themes --theme hyper-black
 ```
 
 ![Hyper Black on an Omarchy desktop](../share/hyper-themes/previews/hyper-black.png)
@@ -40,7 +40,7 @@ Hyper's pink over flat black. Main colour `#F81CE5`, second colour `#FF8A3D`.
 Hot orange and red over flat black. Main colour `#FF6A1A`, second colour `#FF2E4D`.
 
 ```bash
-./install.sh themes --theme hyper-ember
+./setup.sh themes --theme hyper-ember
 ```
 
 ![Hyper Ember on an Omarchy desktop](../share/hyper-themes/previews/hyper-ember.png)
@@ -54,7 +54,7 @@ Hot orange and red over flat black. Main colour `#FF6A1A`, second colour `#FF2E4
 Phosphor green over flat black. Main colour `#2BFF6E`, second colour `#B6FF3B`.
 
 ```bash
-./install.sh themes --theme hyper-phosphor
+./setup.sh themes --theme hyper-phosphor
 ```
 
 ![Hyper Phosphor on an Omarchy desktop](../share/hyper-themes/previews/hyper-phosphor.png)
@@ -68,7 +68,7 @@ Phosphor green over flat black. Main colour `#2BFF6E`, second colour `#B6FF3B`.
 Electric violet and cyan over flat black. Main colour `#9D6BFF`, second colour `#22D8FF`.
 
 ```bash
-./install.sh themes --theme hyper-violet
+./setup.sh themes --theme hyper-violet
 ```
 
 ![Hyper Violet on an Omarchy desktop](../share/hyper-themes/previews/hyper-violet.png)
@@ -82,7 +82,7 @@ Electric violet and cyan over flat black. Main colour `#9D6BFF`, second colour `
 Electric blue and warm amber over flat black. Main colour `#3D7DFF`, second colour `#FFB454`.
 
 ```bash
-./install.sh themes --theme hyper-cobalt
+./setup.sh themes --theme hyper-cobalt
 ```
 
 ![Hyper Cobalt on an Omarchy desktop](../share/hyper-themes/previews/hyper-cobalt.png)
@@ -96,7 +96,7 @@ Electric blue and warm amber over flat black. Main colour `#3D7DFF`, second colo
 Gold and bronze over flat black. Main colour `#FFC629`, second colour `#E8873A`.
 
 ```bash
-./install.sh themes --theme hyper-gold
+./setup.sh themes --theme hyper-gold
 ```
 
 ![Hyper Gold on an Omarchy desktop](../share/hyper-themes/previews/hyper-gold.png)
@@ -110,7 +110,7 @@ Gold and bronze over flat black. Main colour `#FFC629`, second colour `#E8873A`.
 Blood red and cold steel over flat black. Main colour `#FF2B4A`, second colour `#A9BACB`.
 
 ```bash
-./install.sh themes --theme hyper-crimson
+./setup.sh themes --theme hyper-crimson
 ```
 
 ![Hyper Crimson on an Omarchy desktop](../share/hyper-themes/previews/hyper-crimson.png)
@@ -124,7 +124,7 @@ Blood red and cold steel over flat black. Main colour `#FF2B4A`, second colour `
 Ice cyan and frost white over flat black. Main colour `#6FE3FF`, second colour `#DFF6FF`.
 
 ```bash
-./install.sh themes --theme hyper-ice
+./setup.sh themes --theme hyper-ice
 ```
 
 ![Hyper Ice on an Omarchy desktop](../share/hyper-themes/previews/hyper-ice.png)
@@ -138,7 +138,7 @@ Ice cyan and frost white over flat black. Main colour `#6FE3FF`, second colour `
 White and silver over flat black. Main colour `#F5F5F5`, second colour `#9AA3AF`.
 
 ```bash
-./install.sh themes --theme hyper-mono
+./setup.sh themes --theme hyper-mono
 ```
 
 ![Hyper Mono on an Omarchy desktop](../share/hyper-themes/previews/hyper-mono.png)
@@ -152,7 +152,7 @@ White and silver over flat black. Main colour `#F5F5F5`, second colour `#9AA3AF`
 Deep-sea teal and coral over flat black. Main colour `#17E9C4`, second colour `#FF7F6B`.
 
 ```bash
-./install.sh themes --theme hyper-lagoon
+./setup.sh themes --theme hyper-lagoon
 ```
 
 ![Hyper Lagoon on an Omarchy desktop](../share/hyper-themes/previews/hyper-lagoon.png)

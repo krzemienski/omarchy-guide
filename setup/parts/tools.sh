@@ -3,7 +3,7 @@ recommended=yes
 # The lists are in setup/lists/tools. Everything goes in your home folder; nothing here needs a password.
 
 runtime_has() { mise where "$1" >/dev/null 2>&1; }
-runtime_do() { mise install -y "$1" >/dev/null && mark "runtime $1"; }
+runtime_do() { mise install -y -q "$1" >/dev/null 2>&1 && mark "runtime $1"; }
 runtime_undo() { runtime_has "$1" || return 0; marked "runtime $1" || return 0; mise uninstall -y "$1" >/dev/null && unmark "runtime $1"; }
 
 python_has() { uv python find --managed-python --no-python-downloads "$1" >/dev/null 2>&1; }

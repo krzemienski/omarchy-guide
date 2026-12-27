@@ -23,7 +23,7 @@ def page() -> str:
         loops = scenes(p.name)
         out += [f"## {p.name}", "",
                 f"{p.about}. Main colour `{p.c['accent']}`, second colour `{p.second}`.", "",
-                "```bash", f"./install.sh themes --theme {p.name}", "```", "",
+                "```bash", f"./setup.sh themes --theme {p.name}", "```", "",
                 f"![{p.title} on an Omarchy desktop](../share/hyper-themes/previews/{p.name}.png)", ""]
         width = 2 if len(loops) > 3 else 3
         vids = "hyper-black/backgrounds/loops" if p.name == "hyper-black" else f"hyper-themes/backgrounds/{p.name}/loops"
