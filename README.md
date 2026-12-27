@@ -4,7 +4,7 @@ One script that turns a fresh [Omarchy](https://omarchy.org) 4 install into my m
 
 ![The overview, with every workspace on the strip](docs/images/overview.jpg)
 
-**[Try it in the interactive guide](https://claude.ai/artifact/G5uxnfhqRUM2MPyhTkkKci)**: drive the desktop, put on the themes, look into every part and pick the command for yours.
+**[Try it in the interactive guide](https://krzemienski.github.io/omarchy-guide/)**: drive the desktop, put on the themes, look into every part and pick the command for yours. The same page is also [on claude.ai](https://claude.ai/artifact/G5uxnfhqRUM2MPyhTkkKci).
 
 ## Set up a machine
 

@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Build the interactive guide: one page made from the files of this repository, so it cannot drift from them.
 
-  python3 guide/build.py [--media DIR] [--out guide/index.html]
+  python3 guide/build.py [--media DIR] [--out guide/index.html] [--site DIR]
+
+--site also writes the page as a website of its own, which guide/publish-pages.sh puts on GitHub Pages.
 
 DIR holds the small loops THEME.SCENE.mp4 (guide/media.sh makes them). Without it the page shows no moving pictures.
 """
@@ -127,10 +129,27 @@ def after():
     return [[inline(a), inline(b)] for a, b in re.findall(r"^\| ([^|]+?) \| ([^|]+?) \|$", text, re.M) if a not in ("What", "---")]
 
 
+HEAD = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Drive a small Omarchy desktop with GNOME-style shortcuts, try ten animated black themes, look into every part of the setup and copy your install command.">
+<meta property="og:title" content="Omarchy setup guide">
+<meta property="og:description" content="One script that turns a fresh Omarchy 4 into a whole desktop. Try it in the browser first.">
+<meta property="og:image" content="https://krzemienski.github.io/omarchy-guide/preview.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23000' d='M0 0h16v16H0z'/%3E%3Cpath fill='%23f81ce5' d='M2 3h5v10H2z'/%3E%3Cpath fill='%23ff8a3d' d='M9 3h5v10H9z'/%3E%3C/svg%3E">
+<style>body { margin: 0; } img { max-width: 100%; } [hidden] { display: none !important; }</style>
+"""
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--media", type=Path)
     ap.add_argument("--out", type=Path, default=ROOT / "guide/index.html")
+    ap.add_argument("--site", type=Path)
     a = ap.parse_args()
     pic = lambda n: "data:image/jpeg;base64," + base64.b64encode((ROOT / "docs/images" / n).read_bytes()).decode()
     data = {"parts": parts(), "keys": shortcuts(), "themes": themes(a.media), "after": after(), "repo": REPO}
@@ -138,6 +157,12 @@ def main():
     page = page.replace("@@OVERVIEW@@", pic("overview.jpg")).replace("@@MONITOR@@", pic("monitor.jpg"))
     page = page.replace("@@DATA@@", json.dumps(data, ensure_ascii=False).replace("</", "<\\/"))
     a.out.write_text(page)
+    if a.site:  # claude.ai wraps the page itself; a website needs the whole document
+        a.site.mkdir(parents=True, exist_ok=True)
+        top, body = page.split("</style>", 1)
+        (a.site / "index.html").write_text(HEAD + top + "</style>\n</head>\n<body>" + body + "</body>\n</html>\n")
+        (a.site / "preview.png").write_bytes((ROOT / "share/hyper-themes/previews/hyper-black.png").read_bytes())
+        (a.site / ".nojekyll").touch()
     print(f"{a.out}: {len(page) / 1e6:.1f} MB, {len(data['parts'])} parts, {len(data['keys'])} shortcuts, {sum(len(t['scenes']) for t in data['themes'])} scenes")
 
 
