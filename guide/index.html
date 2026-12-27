@@ -228,7 +228,7 @@ const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 /* themes: the page wears one */
 let theme = D.themes.find(t => t.id === keep.get("theme")) || D.themes[0];
 const seen = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && !still ? e.target.play().catch(() => {}) : e.target.pause()), { threshold: .2 });
-function film(v, src) { if (src) { v.preload = "auto"; v.src = src; seen.observe(v); } }
+function film(v, src) { if (src) { v.preload = "auto"; v.src = src; seen.unobserve(v); seen.observe(v); } }
 function wear(t) {
   theme = t; keep.set("theme", t.id);
   const r = document.documentElement.style;
