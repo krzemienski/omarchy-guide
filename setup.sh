@@ -17,6 +17,9 @@
 # ~/.local/state/omarchy-setup. Personal values go in ~/.config/omarchy-setup/private.conf.
 set -uo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# A login over SSH or a text console may lack these, and Omarchy's commands need them.
+export OMARCHY_PATH=${OMARCHY_PATH:-/usr/share/omarchy} PATH=$HOME/.local/bin:$PATH
+[[ :$PATH: == *":$OMARCHY_PATH/bin:"* ]] || PATH=$PATH:$OMARCHY_PATH/bin
 source "$here/setup/lib.sh"
 
 usage() { sed -n '2,/^set /p' "$0" | sed -e '/^set /d' -e 's/^# \{0,1\}//'; }
