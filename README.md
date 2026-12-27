@@ -18,6 +18,8 @@ cd ~/omarchy-guide
 ./setup.sh all           # or everything, also the large downloads
 ```
 
+The download is about 1.3 GB on disk, nearly all of it the moving backgrounds, so give it a few minutes.
+
 Want your name in git, your own router or remote access set up in the same go? Fill in [your own values](#your-own-values) first.
 
 Run it in a terminal: it asks for your password when it installs packages. If it stops halfway, run it again; what is already right is left alone. Then do the few things only you can do: [After the setup](docs/after-setup.md).

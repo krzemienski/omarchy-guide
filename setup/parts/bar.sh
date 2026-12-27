@@ -1,7 +1,10 @@
 about="the bar: 12-hour clock with five cities, solid background, battery in percent"
 recommended=yes
 # Omarchy's own command makes the change, so a running bar follows at once. Values are JSON.
-bar_get() { local v; v=$(omarchy bar get "$1" "$2" 2>/dev/null) && [[ -n $v && $v != null ]] || return 0; jq -cS . <<<"$v" 2>/dev/null || jq -cR . <<<"$v"; }
+bar_get() {
+  local v file=$HOME/.config/omarchy/shell.json; [[ ! -s $file ]] || jq empty "$file" 2>/dev/null || return 1 # unreadable is not empty
+  v=$(omarchy bar get "$1" "$2" 2>/dev/null) && [[ -n $v && $v != null ]] || return 0; jq -cS . <<<"$v" 2>/dev/null || jq -cR . <<<"$v"
+}
 bar_set() { omarchy bar set "$2" "$3" "${1:-null}" --json >/dev/null; } # there is no command to unset one; null counts as not set
 background_get() { omarchy bar background; }
 background_set() { [[ -z $1 ]] || omarchy bar background "$1" >/dev/null; }

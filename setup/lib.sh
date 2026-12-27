@@ -107,7 +107,11 @@ needs() { # LABEL NAME...: false, and says so, when a value is missing
 # a value that you changed later stays yours, in an update and in an undo.
 value_has() {
   local key=$1 want=$2 name=$3 now; shift 3
-  now=$("${name}_get" "$@") || return 1; [[ $now != "$want" ]] || return 0
+  now=$("${name}_get" "$@") || return 1
+  if [[ $now == "$want" ]]; then # an earlier run may have been cut short between setting it and noting that
+    [[ $mode != apply || ! -e $state/was/$key || -e $state/ours/$key ]] || { mkdir -p "$state/ours"; printf '%s\n' "$want" >"$state/ours/$key"; }
+    return 0
+  fi
   [[ -e $state/ours/$key && $now != "$(<"$state/ours/$key")" ]] && yours=yours
 }
 value_there() { local name=$3; shift 3; [[ -n $("${name}_get" "$@") ]]; }
@@ -208,19 +212,20 @@ rootfile_undo() {
 }
 
 # One setting on a line of its own, in a file that is otherwise yours: FILE PATTERN LINE.
-line_get() { [[ ! -e $HOME/$1 ]] || awk 1 "$HOME/$1" | { grep -E -- "$2" || true; } | tail -n 1; }
-line_set() { # NEW FILE PATTERN
+# Where a line stands more than once the last one counts, except with WHICH = first: Ghostty's first font is the main one.
+line_get() { [[ ! -e $HOME/$1 ]] || awk 1 "$HOME/$1" | { grep -E -- "$2" || true; } | if [[ ${3:-} == first ]]; then sed -n 1p; else tail -n 1; fi; }
+line_set() { # NEW FILE PATTERN [WHICH]
   local file=$HOME/$2 at; mkdir -p "$(dirname "$file")"; [[ -e $file ]] || : >"$file"
-  at=$(grep -nE -- "$3" "$file" | tail -n 1 | cut -d: -f1)
+  at=$(grep -nE -- "$3" "$file" | if [[ ${4:-} == first ]]; then sed -n 1p; else tail -n 1; fi | cut -d: -f1)
   if [[ -n $at ]]; then N=$at L=$1 awk 'NR == ENVIRON["N"] { if (ENVIRON["L"] != "") print ENVIRON["L"]; next } { print }' "$file"
   else cat "$file"; [[ -z $(tail -c 1 "$file") ]] || echo; [[ -z $1 ]] || printf '%s\n' "$1"; fi >"$file.new-setup" && cat "$file.new-setup" >"$file" || return 1
   rm -f "$file.new-setup"
 }
 setting_key() { printf 'line-%s' "$(printf '%s %s' "$1" "$2" | tr -c 'A-Za-z0-9\n' _)"; }
-setting_has() { value_has "$(setting_key "$1" "$2")" "$3" line "$1" "$2"; }
-setting_there() { value_there - - line "$1" "$2"; }
-setting_do() { value_do "$(setting_key "$1" "$2")" "$3" line "$1" "$2"; }
-setting_undo() { value_undo "$(setting_key "$1" "$2")" "$3" line "$1" "$2"; }
+setting_has() { value_has "$(setting_key "$1" "$2")" "$3" line "$1" "$2" "${4:-}"; }
+setting_there() { value_there - - line "$1" "$2" "${4:-}"; }
+setting_do() { value_do "$(setting_key "$1" "$2")" "$3" line "$1" "$2" "${4:-}"; }
+setting_undo() { value_undo "$(setting_key "$1" "$2")" "$3" line "$1" "$2" "${4:-}"; }
 
 # Settings in a JSON object that is otherwise yours; setup/merge.jq has the rules. The object of today
 # comes in, KEY names our record of it, and DEEP is true when settings sit inside objects.
@@ -241,12 +246,12 @@ json_do() {
     umask 077
     merge 'remember($t[0]; $o[0]; $w[0]; $deep)' "$key" true "$want" <"$dest" >"$state/json/$key.was.new" &&
       merge 'apply($t[0]; $o[0]; $deep)' "$key" true "$want" <"$dest" >"$dest.new-setup" &&
-      mv "$state/json/$key.was.new" "$state/json/$key.was" && json_record "$key" "$want"
+      mv "$state/json/$key.was.new" "$state/json/$key.was" && json_record "$key" "$want" true
   ) && cat "$dest.new-setup" >"$dest"; local result=$?; rm -f "$dest.new-setup"; return $result
 }
-json_record() { # KEY WANT: what we wrote, with what an earlier version of ours wrote and this one does not
+json_record() { # KEY WANT DEEP: what we wrote, with what an earlier version of ours wrote and this one does not
   local ours=$state/json/$1.ours old=/dev/null; [[ ! -s $ours ]] || old=$ours
-  jq -n --slurpfile o "$old" --slurpfile t "$2" '($o[0] // {}) * $t[0]' >"$ours.new" && mv "$ours.new" "$ours"
+  jq -n --slurpfile o "$old" --slurpfile t "$2" --argjson deep "$3" '($o[0] // {}) | if $deep then . * $t[0] else . + $t[0] end' >"$ours.new" && mv "$ours.new" "$ours"
 }
 json_undo() {
   local dest=$HOME/$2 key=$2/${1##*/}
@@ -257,17 +262,19 @@ json_undo() {
 
 # --- git repositories --------------------------------------------------------------
 
-clone_has() { [[ $(git -C "$HOME/$2" config --get remote.origin.url 2>/dev/null) == "$1" ]]; } # URL DEST-IN-HOME
+clone_has() { [[ $(git -C "$HOME/$2" config --get remote.origin.url 2>/dev/null) == "$1" ]] && git -C "$HOME/$2" rev-parse -q --verify HEAD >/dev/null; } # URL DEST-IN-HOME
 clone_there() { [[ -e $HOME/$2 ]]; }
 clone_do() {
   [[ ! -e $HOME/$2 ]] || { note "there is another $(tilde "$HOME/$2") already"; return 1; }
-  GIT_TERMINAL_PROMPT=0 timeout 600 git clone -q --depth 1 -- "$1" "$HOME/$2" && mark "clone $2"
+  local part=$state/clone.part # moved into place only when it is whole
+  mkdir -p "$state" "$(dirname "$HOME/$2")" && rm -rf -- "${state:?}/clone.part"
+  GIT_TERMINAL_PROMPT=0 timeout 600 git clone -q --depth 1 -- "$1" "$part" && mv -- "$part" "$HOME/$2" && mark "clone $2"
 }
 clone_undo() { # only a clone of ours without anything of yours in it, also not in what git ignores
   clone_there "$@" || return 0
   marked "clone $2" || return 0
   local extra; extra=$(git -C "$HOME/$2" status --porcelain --ignored) || return 1
-  extra=$(grep -vE '^!! (cache|log)/' <<<"$extra"; git -C "$HOME/$2" log --branches --not --remotes --oneline; git -C "$HOME/$2" stash list)
+  extra=$(grep -vE '^!! (cache|log)/' <<<"$extra"; git -C "$HOME/$2" log HEAD --branches --tags --not --remotes --oneline; git -C "$HOME/$2" stash list)
   [[ -z $extra ]] || { leave "you have files or commits of your own in $(tilde "$HOME/$2")"; return 0; }
   rm -rf -- "${HOME:?}/${2:?}" && unmark "clone $2"
 }

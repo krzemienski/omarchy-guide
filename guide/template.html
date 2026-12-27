@@ -162,7 +162,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: s
     <p>This setup turns a fresh Omarchy 4 into a machine that moves like GNOME, dresses in animated black themes and comes with its tools installed. Drive it here first.</p>
   </div>
   <div class="stage">
-    <div class="desk" id="desk" role="img" aria-label="A small desktop that follows the shortcuts below">
+    <div class="desk" id="desk" role="group" aria-label="A small desktop that follows the shortcuts below">
       <video id="wall" muted loop playsinline aria-hidden="true"></video>
       <div class="top" id="top"></div>
       <div class="space" id="space"></div>
@@ -206,7 +206,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: s
     <ol class="steps">
       <li><h3>Get it</h3><pre>git clone https://github.com/krzemienski/omarchy-guide ~/omarchy-guide
 cd ~/omarchy-guide</pre></li>
-      <li><h3>Look first</h3><p>This says what would happen and changes nothing.</p><pre>./setup.sh --dry-run</pre></li>
+      <li><h3>Look first</h3><p>This says what would happen and changes nothing.</p><pre id="cmd1"></pre></li>
       <li><h3>Set it up</h3><p>If it stops halfway, run it again. What is already right is left alone.</p><pre id="cmd2"></pre></li>
       <li><h3>Compare at any time</h3><p>“Yours” in the result marks something you had or changed. It stays.</p><pre>./setup.sh --check</pre></li>
       <li><h3>Take a part out</h3><p>Your earlier files and settings come back.</p><pre>./setup.sh --remove shell</pre></li>
@@ -222,7 +222,8 @@ cd ~/omarchy-guide</pre></li>
 (() => {
 const D = JSON.parse(document.getElementById("data").textContent), $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-const keep = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+const keep = { get(k) { try { return JSON.parse(localStorage.getItem("omarchy-guide." + k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem("omarchy-guide." + k, JSON.stringify(v)); } catch {} } };
+const list = v => Array.isArray(v) ? v : null;
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /* themes: the page wears one */
@@ -285,7 +286,7 @@ function draw() {
   const list = spaces[at], b = boxes(list), f = top(), old = new Map([...$("space").children].map(n => [+n.dataset.id, n]));
   list.forEach((w, i) => {
     let n = old.get(w.id); old.delete(w.id);
-    if (!n) { n = el("div", { className: "win", innerHTML: `<header>${w.app}<span>– □ ×</span></header><div class="in">${inside[w.app]}</div>` }); n.dataset.id = w.id; n.onclick = () => { front(w); over = false; draw(); }; $("space").append(n); }
+    if (!n) { n = el("div", { className: "win", innerHTML: `<header>${w.app}<span>– □ ×</span></header><div class="in">${inside[w.app]}</div>` }); n.dataset.id = w.id; n.tabIndex = 0; n.setAttribute("role", "button"); n.ariaLabel = `Go to ${w.app}`; n.onclick = () => { front(w); over = false; draw(); }; n.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); n.onclick(); } }; $("space").append(n); }
     Object.assign(n.style, { left: b[i].l + "%", width: b[i].w + "%", top: b[i].t + "%", height: b[i].h + "%" });
     n.classList.toggle("focus", w === f); n.style.zIndex = w === f ? 3 : w.at === "max" ? 1 : 2;
   });
@@ -323,11 +324,11 @@ $("caps").append(...acts.map(([k, what, run, stays]) => { const b = el("button",
 
 /* parts */
 const rec = D.parts.filter(p => p.rec).map(p => p.id), every = D.parts.map(p => p.id);
-let on = new Set((keep.get("parts") || rec).filter(p => every.includes(p))), look = "desktop";
+let on = new Set((list(keep.get("parts")) || rec).filter(p => every.includes(p))), look = "desktop";
 function command() {
   const same = l => l.length === on.size && l.every(p => on.has(p)), pick = same(rec) ? "" : same(every) ? " all" : " " + every.filter(p => on.has(p)).join(" ");
   const t = on.has("themes") && theme.id !== "hyper-black" ? ` --theme ${theme.id}` : "", c = on.size ? `./setup.sh${pick}${t}` : "";
-  $("cmd").textContent = c || "Tick at least one part."; $("copy").disabled = !c; $("cmd2").textContent = c || "./setup.sh";
+  $("cmd").textContent = c || "Tick at least one part."; $("copy").disabled = !c; $("cmd2").textContent = c || "Tick at least one part above."; $("cmd1").textContent = c ? c.replace("./setup.sh", "./setup.sh --dry-run") : "Tick at least one part above.";
 }
 function show(p) {
   look = p; const d = D.parts.find(x => x.id === p);
@@ -353,7 +354,7 @@ $("keys").append(...D.keys.map(([a, now, piece, gnome]) => { const r = el("tr", 
 $("find").oninput = () => { const w = norm($("find").value).split(/\s+/); let n = 0; for (const r of $("keys").children) { r.hidden = !w.every(x => r.dataset.t.includes(x)); n += !r.hidden; } $("none").hidden = n > 0; };
 
 /* afterwards */
-const done = new Set(keep.get("done") || []);
+const done = new Set(list(keep.get("done")) || []);
 $("jobs").append(...D.after.map(([a, b], i) => { const c = el("input", { type: "checkbox", id: "job-" + i, checked: done.has(i) }); c.onchange = () => { c.checked ? done.add(i) : done.delete(i); keep.set("done", [...done]); }; return el("label", {}, c, el("b", { innerHTML: a }), el("span", { innerHTML: b })); }));
 
 /* bar */

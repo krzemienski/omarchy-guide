@@ -37,7 +37,7 @@ Workspace keys walk the workspaces that exist: an empty one in the middle is ski
 | Half or maximize by dragging | drag to an edge | nothing | Super+drag to the left, right or top edge. Dragging the title bar does not do it: that plugin keeps its clicks | tiling | `drag_to_edge = false` | T41 |
 | Close the window | Alt+F4 | Super+W | Super+W and Alt+F4 | shortcuts |  | T49close |
 | Hide the window | Super+H | Super+M | Super+M and Super+H; the dock or Super+Space brings it back | shortcuts |  | T49hide |
-| Dictation | none (window menu) | Alt+Space | unchanged |  |  | by hand |
+| Dictation | none (window menu) | Alt+Space | hold Ctrl+D, or Ctrl+Shift+D to start and stop, with the `dictation` part; otherwise Alt+Space |  |  | by hand |
 | Paste | none (notifications) | Super+V | unchanged |  | `super_v = "notifications"` | T64 |
 | Three fingers left, right | next, previous workspace | switches when the fingers lift | follows the fingers | touchpad | `swipe_distance`, `swipe_speed` | T28 |
 | Three fingers up, up again, down | overview, app grid, close | console; Omarchy menu on down | overview, app grid, close; console and menu keep their keys | touchpad |  | T57 |

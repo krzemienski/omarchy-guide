@@ -18,7 +18,7 @@ omp_do() {
   local want=$here/setup/files/$1 key=omp/${1##*/} now; now=$(omp_now | jq -e 'map_values(.value)') || return 1
   mkdir -p "$state/json/omp"
   merge 'remember($t[0]; $o[0]; $w[0]; $deep)' "$key" false "$want" <<<"$now" >"$state/json/$key.was.new" && mv "$state/json/$key.was.new" "$state/json/$key.was" &&
-    omp_set < <(merge '. as $n | apply($t[0]; $o[0]; $deep) | with_entries(select(.value != $n[.key]))' "$key" false "$want" <<<"$now") && json_record "$key" "$want"
+    omp_set < <(merge '. as $n | apply($t[0]; $o[0]; $deep) | with_entries(select(.value != $n[.key]))' "$key" false "$want" <<<"$now") && json_record "$key" "$want" false
 }
 omp_undo() { # only what is still ours: the earlier value comes back, or the setting goes
   local key=omp/${1##*/} now then name; [[ -s $state/json/$key.ours ]] || { leave "not from this setup"; return 0; }

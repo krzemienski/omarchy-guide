@@ -33,6 +33,9 @@ npm_exact() { npm ls -g --prefix "$HOME/.local" --depth 0 "$1" >/dev/null 2>&1; 
 npm_do() { local had=""; ! npm_there "$1" || had=1; npm install -g --silent --no-fund --no-audit --prefix "$HOME/.local" "$1" && { [[ $had ]] || mark "npm ${1%@[0-9]*}"; }; }
 npm_undo() { npm_there "$1" || return 0; marked "npm ${1%@[0-9]*}" || return 0; npm uninstall -g --silent --prefix "$HOME/.local" "${1%@[0-9]*}" && unmark "npm ${1%@[0-9]*}"; }
 
+# A program that you put in the place of ours stays.
+unchanged() { [[ ! -e $state/ours/program-$1 || $(sum "$HOME/.local/bin/$1") == "$(<"$state/ours/program-$1")" ]] || { leave "you replaced it since"; return 1; }; }
+
 # A release is taken only when its checksum is the one in the list. One of your own stays, whatever its version.
 binary_has() { # COMMAND URL SHA256 MEMBER
   if made "binary $1"; then [[ -x $HOME/.local/bin/$1 && $(cat "$state/ours/binary-$1" 2>/dev/null) == "$3" ]]; else have "$1" && yours=yours; fi
@@ -47,11 +50,11 @@ binary_do() {
     [[ -s $tmp/bin ]] && install -D -m 755 "$tmp/bin" "$HOME/.local/bin/$1"
   ) && mark "binary $1" && mkdir -p "$state/ours" && echo "$3" >"$state/ours/binary-$1" && sum "$HOME/.local/bin/$1" >"$state/ours/program-$1"
 }
-binary_undo() { [[ -e $HOME/.local/bin/$1 ]] || return 0; marked "binary $1" || return 0; [[ $(sum "$HOME/.local/bin/$1") == "$(cat "$state/ours/program-$1" 2>/dev/null)" ]] || { leave "you replaced it since"; return 0; }; rm -f -- "$HOME/.local/bin/$1" && unmark "binary $1"; }
+binary_undo() { [[ -e $HOME/.local/bin/$1 ]] || return 0; marked "binary $1" || return 0; unchanged "$1" || return 0; rm -f -- "$HOME/.local/bin/$1" && unmark "binary $1"; }
 
 gotool_has() { [[ -x $HOME/.local/bin/$1 ]]; }
-gotool_do() { mkdir -p "$HOME/.local/bin"; GOBIN=$HOME/.local/bin go install "$2" && mark "gotool $1"; }
-gotool_undo() { gotool_has "$1" || return 0; marked "gotool $1" || return 0; rm -f -- "$HOME/.local/bin/$1" && unmark "gotool $1"; }
+gotool_do() { mkdir -p "$HOME/.local/bin"; GOBIN=$HOME/.local/bin go install "$2" && mark "gotool $1" && mkdir -p "$state/ours" && sum "$HOME/.local/bin/$1" >"$state/ours/program-$1"; }
+gotool_undo() { gotool_has "$1" || return 0; marked "gotool $1" || return 0; unchanged "$1" || return 0; rm -f -- "$HOME/.local/bin/$1" && unmark "gotool $1"; }
 
 rust_has() { rustup toolchain list 2>/dev/null | grep -q "^$1-" && { [[ $1 != stable ]] || rustup component list --toolchain stable --installed 2>/dev/null | grep -q '^rust-analyzer'; }; }
 rust_do() {

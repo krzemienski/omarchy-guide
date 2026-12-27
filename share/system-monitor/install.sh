@@ -37,6 +37,10 @@ if [[ -f $shell_json ]]; then
   mkdir -p "$backup" && cp -- "$shell_json" "$backup/"
 fi
 updating=false; [[ -d $target ]] && updating=true
+if $updating && ! diff -rq -x __pycache__ -- "$src" "$target" >/dev/null; then # it may hold changes of yours
+  backup="${backup:-${XDG_STATE_HOME:-$HOME/.local/state}/gnome-ways/backups/system-monitor-$(date +%Y%m%dT%H%M%S)}"
+  mkdir -p "$backup" && cp -r -- "$target" "$backup/plugin" || { echo "Could not save $target; nothing was changed." >&2; exit 1; }
+fi
 mkdir -p "$(dirname "$target")"
 rm -rf -- "$target.new"
 cp -r -- "$src" "$target.new"

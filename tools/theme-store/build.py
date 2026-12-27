@@ -139,8 +139,12 @@ def build(p: g.Palette, out: Path, owner: str, email: str) -> str:
         sys.exit(f"{p.name}: missing\n  " + "\n  ".join(missing))
     repo = out / f"omarchy-{p.name}-theme"
     if not (repo / ".git").is_dir():
+        if repo.is_dir() and any(repo.iterdir()):
+            sys.exit(f"{repo} holds files but is no repository of this tool; move it away first")
         repo.mkdir(parents=True, exist_ok=True)
         git(repo, "init", "-q", "-b", "main")
+    elif git(repo, "status", "--porcelain").strip():
+        sys.exit(f"{repo} has changes that are not committed; commit or remove them first")
     git(repo, "config", "user.name", owner)
     git(repo, "config", "user.email", email)
     for old in repo.rglob("*"):

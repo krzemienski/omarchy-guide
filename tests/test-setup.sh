@@ -23,7 +23,7 @@ steps() {
 S
 {
   printf 'about="second"\nrecommended=no\n'
-  sed -n '/^binary_/,/^}/p' "$repo/setup/parts/tools.sh"
+  grep '^unchanged()' "$repo/setup/parts/tools.sh"; sed -n '/^binary_/,/^}/p' "$repo/setup/parts/tools.sh"
   cat <<'S'
 curl() { while (($#)); do [[ $1 == -o ]] && echo program >"$2"; shift; done; }
 steps() { step "good" binary good-tool x "$(echo program | sha256sum | cut -c1-64)" -; step "tampered" binary bad-tool x 0000 -; }
@@ -79,6 +79,7 @@ git init -q "$ORIGIN"; echo custom/ >"$ORIGIN/.gitignore"; git -C "$ORIGIN" add 
 json() { jq -cS . "$HOME/.settings.json"; }
 echo '{"b":"keep"}' >"$HOME/.settings.json"; echo me >"$HOME/who"
 run --yes three; is "clones, values, router" "$code $(cat "$HOME/who" "$HOME/fresh" | xargs) $(json)" '0 ours ours {"b":"keep","env":{"URL":"https://router.example:8443/x"}}'
+rm "$HOME/.local/state/omarchy-setup/ours/who"; run --yes three; is "a run cut short after setting a value is noted later" "$(cat "$HOME/.local/state/omarchy-setup/ours/who")" ours
 WANT=newer; run --yes three; is "an update brings our newer value" "$(cat "$HOME/who")" newer
 echo later >"$HOME/who"; WANT=newest; run --yes three; is "but not over one you set since" "$(cat "$HOME/who" "$HOME/fresh" | xargs) $(count yours)" "later newest 1"
 mv "$HOME/.config/omarchy-setup/private.conf" "$T/conf"; touch "$HOME/stuck"
@@ -96,6 +97,8 @@ echo me >"$HOME/who"; run --yes three; touch "$HOME/silent"; run --yes --remove 
 rm "$HOME/silent"; run --yes --remove three; is "no answer is not taken for no value" "$one $code $(cat "$HOME/who")" "1 me 0 me"
 echo '{"env":{"OLD":"1"}}' >"$T/r/setup/files/router.json"; run --yes three; echo '{"env":{"NEW":"1"}}' >"$T/r/setup/files/router.json"; run --yes three
 run --yes --remove three; is "a setting that a later version drops goes too" "$(json)" '{"b":"keep"}'
+rm -rf "$HOME/outer"; run --yes three; git -C "$HOME/outer" checkout -q --detach; git -C "$HOME/outer" -c user.name=t -c user.email=t@localhost commit -q --allow-empty -m loose
+run --yes --remove three; is "nor one with a commit on no branch" "$(git -C "$HOME/outer" log --oneline | wc -l)" 2
 mkdir "$HOME/dots"; echo linked >"$HOME/dots/conf"; rm -f "$HOME/.conf"; ln -s dots/conf "$HOME/.conf"
 rm -rf "$HOME/.local/state/omarchy-setup"; run --yes one; run --yes --remove one; is "a link comes back as a link" "$(readlink "$HOME/.conf") $(cat "$HOME/.conf")" "dots/conf linked"
 is "no private value is left in /tmp" "$(find "${TMPDIR:-/tmp}" -maxdepth 1 -name 'tmp.*.src' -newer "$T/gitconfig-start" 2>/dev/null)" ""
@@ -110,6 +113,18 @@ got=$(
   mkdir -p "$HOME/.local/state/gnome-ways" "$installed"; cp -r gnome-ways/. "$installed/"; echo tiling >"$HOME/.local/state/gnome-ways/pieces"
   all_has && echo fine; echo apps >>"$HOME/.local/state/gnome-ways/pieces"; all_has || echo "needs the switcher"
 )
+flat=$(
+  here=$repo mode=apply; source setup/lib.sh; state=$T/flat; mkdir -p "$state/json/omp"; k=omp/x.json
+  now='{"roles":{"a":"mine"},"other":1}'
+  for want in '{"roles":{"a":"1","b":"2"}}' '{"roles":{"a":"3"}}'; do
+    echo "$want" >"$T/want.json"
+    merge 'remember($t[0]; $o[0]; $w[0]; $deep)' $k false "$T/want.json" <<<"$now" >"$T/was"; now=$(merge 'apply($t[0]; $o[0]; $deep)' $k false "$T/want.json" <<<"$now")
+    mv "$T/was" "$state/json/$k.was"; json_record $k "$T/want.json" false
+  done
+  jq -c . <<<"$now"; merge 'undo($o[0]; $w[0]; $deep)' $k false <<<"$now" | jq -c .
+  printf 'font = a\nfont = b\n' >"$HOME/fonts"; line_set 'font = c' fonts '^font *=' first; paste -sd';' "$HOME/fonts"
+)
+is "whole values: updated and put back, and the first of two lines" "$(paste -sd' ' <<<"$flat")" '{"roles":{"a":"3"},"other":1} {"roles":{"a":"mine"},"other":1} font = c;font = b'
 is "desktop: the switcher counts only when its piece is on" "$(paste -sd' ' <<<"$got")" "fine needs the switcher"
 for file in setup/parts/*.sh; do
   part=$(basename "$file" .sh)

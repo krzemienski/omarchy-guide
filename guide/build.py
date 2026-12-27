@@ -100,6 +100,10 @@ def shortcuts():
         if line.startswith("| ") and len(cells) >= 6 and cells[0] != "Action":
             action, gnome, before, now, piece = cells[:5]
             press = before if now == "unchanged" else now
+            if piece == "touchpad" or action == "Super+Tab":  # here the first column is the gesture or the key itself
+                does = before if gnome == "none" or action == "Super+Tab" else gnome
+                out.append([does[0].upper() + does[1:], action, piece or "Omarchy's own", "nothing" if gnome == "none" else gnome if does != gnome else "the same"])
+                continue
             out.append([action, gnome if press == "same" else press, piece or "Omarchy's own", gnome])
     return out
 
@@ -155,7 +159,7 @@ def main():
     data = {"parts": parts(), "keys": shortcuts(), "themes": themes(a.media), "after": after(), "repo": REPO}
     page = (ROOT / "guide/template.html").read_text()
     page = page.replace("@@OVERVIEW@@", pic("overview.jpg")).replace("@@MONITOR@@", pic("monitor.jpg"))
-    page = page.replace("@@DATA@@", json.dumps(data, ensure_ascii=False).replace("</", "<\\/"))
+    page = page.replace("@@DATA@@", json.dumps(data, ensure_ascii=False).replace("<", "\\u003c"))
     a.out.write_text(page)
     if a.site:  # claude.ai wraps the page itself; a website needs the whole document
         a.site.mkdir(parents=True, exist_ok=True)

@@ -11,7 +11,7 @@ piece_has() {
   if on "$1"; then current; else chosen && yours=yours; fi
 }
 piece_there() { on "$1"; }
-current() { [[ -d $installed ]] && diff -rq -x lab -x .git -x .gitignore -x "*.md" -x gnome-apps "$here/gnome-ways" "$installed" >/dev/null && { ! on apps || diff -rq -x .git "$here/share/gnome-apps/plugin" "$HOME/.config/omarchy/plugins/gnomeways.apps" >/dev/null; }; }
+current() { [[ -d $installed ]] && diff -rq -x lab -x .git -x .gitignore -x "*.md" -x gnome-apps "$here/gnome-ways" "$installed" >/dev/null && { ! on apps || diff -rq -x .git "$here/share/gnome-apps/plugin" "$HOME/.config/omarchy/plugins/gnomeways.apps" >/dev/null 2>&1; }; }
 
 # All pieces in one go: they are checked together, and one reload is enough.
 all_has() { chosen && current; }
