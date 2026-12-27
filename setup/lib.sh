@@ -73,6 +73,9 @@ step() {
     else line FAILED "$_label"; fi ;;
   esac
 }
+later() { # LABEL WHAT: this needs something that is not there yet
+  case $mode in dry) line would "$1, once $2 is installed" ;; remove) ;; *) line missing "$1: needs $2 first" ;; esac
+}
 skip() { line skipped "$*"; }
 
 # --- private values ---------------------------------------------------------------

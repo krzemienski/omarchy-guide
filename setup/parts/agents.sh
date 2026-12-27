@@ -51,9 +51,9 @@ steps() {
     step "Claude Code settings" json agents/claude.json .claude/settings.json
     step "Anthropic's plugin list on GitHub" market claude-plugins-official anthropics/claude-plugins-official
     while read -r item; do step "plugin ${item%@*}" plugin "$item"; done < <(read_list claude-plugins)
-  else line missing "Claude Code settings and plugins: Claude Code is not installed yet"; fi
+  else later "Claude Code settings and plugins" "Claude Code"; fi
   if have omp; then step "Oh My Pi settings" omp agents/omp.json
-  elif [[ $mode != remove ]]; then line missing "Oh My Pi settings: it is not installed yet"; fi
+  else later "Oh My Pi settings" "Oh My Pi"; fi
 
   if needs "your own router for all agents" OMNIROUTE_URL; then
     step "the router's key, in the keyring" routerkey "$(private OMNIROUTE_HOST)"

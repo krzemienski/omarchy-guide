@@ -21,7 +21,7 @@ steps() {
   # Ghostty starts zsh; your login shell stays bash, which Omarchy's own scripts expect.
   # Not before zsh is there, or no terminal window would open.
   if have zsh || [[ $mode == remove ]]; then step "Ghostty starts zsh" setting .config/ghostty/config '^command *=' 'command = direct:/usr/bin/zsh -i'
-  else line missing "Ghostty starts zsh"; fi
+  else later "Ghostty starts zsh" zsh; fi
   step "Ghostty uses Hack Nerd Font" setting .config/ghostty/config '^font-family *=' 'font-family = "Hack Nerd Font Mono"'
   step "Ghostty with narrow margins, sides" setting .config/ghostty/config '^window-padding-x *=' 'window-padding-x = 2'
   step "Ghostty with narrow margins, top and bottom" setting .config/ghostty/config '^window-padding-y *=' 'window-padding-y = 2'

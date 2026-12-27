@@ -51,8 +51,8 @@ rust_undo() { rust_has "$1" || return 0; marked "rust $1" || return 0; rustup -q
 aur_has() { pacman -Qq "$1" >/dev/null 2>&1; }
 aur_do() { can_root && omarchy pkg aur add "$1"; }
 
-# with COMMAND LABEL: says so when a program from the `packages` part is not there yet
-with() { have "$1" && return; [[ $mode == remove ]] || line missing "$2: needs $1, from ./setup.sh packages"; return 1; }
+# with COMMAND LABEL: these need a program from the `packages` part
+with() { have "$1" || { later "$2" "$1, from the packages part,"; return 1; }; }
 
 steps() {
   local item name url sha member
