@@ -120,4 +120,4 @@ Everything lives here, and how it fits together is in [docs/development.md](docs
 
 ## Licence and credits
 
-MIT, see [LICENSE](LICENSE). The system monitor follows the ideas of [system-monitor-applet](https://github.com/paradoxxxzero/gnome-shell-system-monitor-applet) and iStat Menus, and contains no code of either. The `hyper-black` colours come from the [Hyper](https://hyper.is) terminal (MIT, Vercel) and Hyper Term Black for VS Code (MIT, HasseNasse). Not affiliated with GNOME, Omarchy, Vercel or Bjango.
+MIT, see [LICENSE](LICENSE); the sources of the hyper-black colours are in [NOTICE](NOTICE). The system monitor follows the ideas of [system-monitor-applet](https://github.com/paradoxxxzero/gnome-shell-system-monitor-applet) and iStat Menus, and contains no code of either. The `hyper-black` colours come from the [Hyper](https://hyper.is) terminal (MIT, Vercel) and Hyper Term Black for VS Code (MIT, HasseNasse). Not affiliated with GNOME, Omarchy, Vercel or Bjango.

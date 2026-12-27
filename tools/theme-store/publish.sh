@@ -32,11 +32,11 @@ for n in "${names[@]}"; do
   args=(); for t in omarchy-theme omarchy animated hyper ${tags[$n]:-}; do args+=(--add-topic "$t"); done
   gh repo edit "$repo" "${args[@]}"
   ((submit)) || continue
-  # The store's own form, filled in: only the form sets the label that starts its check, and the
+  # The store's own form, filled in except for the address, whose name GitHub keeps for itself: only the form sets the label that starts its check, and the
   # three declarations on it are for you to read and tick.
-  forms+=("https://github.com/$registry/issues/new?template=submit-theme.yml&title=$(enc "Submit: $title")&repo=$(enc "$url")&name=$(enc "$title")")
+  forms+=("https://github.com/$registry/issues/new?template=submit-theme.yml&title=$(enc "Submit: $title")&name=$(enc "$title")"$'\n'"    Repository URL: $url")
 done
 ((yes)) || { echo "nothing was done; add --yes to publish"; exit; }
 ((${#forms[@]})) || exit 0
-echo; echo "Submit each theme to the store: open the link, tick the three boxes, press Create."
+echo; echo "Submit each theme to the store: open the link, paste the address, tick the three boxes, press Create."
 printf '%s\n' "${forms[@]}"

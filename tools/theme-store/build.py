@@ -112,6 +112,8 @@ def wanted(p: g.Palette, owner: str) -> dict[str, Path | str]:
         f"extras/ghostty/{name}": share / "ghostty" / "themes" / name,
         f"extras/ghostty/{name}.glsl": share / "ghostty" / "shaders" / f"{name}.glsl",
     }
+    if name == "hyper-black":  # the credit stands apart from the licence, so that GitHub recognises it
+        files["NOTICE"] = share.parent / "hyper-black" / "NOTICE"
     loops = scenes(name)
     for lp in loops:
         still = next((s for s in (pics / f"{lp.stem}.png", pics / f"{lp.stem}.jpg") if s.is_file()), pics / f"{lp.stem}.png")
