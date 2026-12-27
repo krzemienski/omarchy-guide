@@ -18,7 +18,7 @@ Three Java versions are in the list. `sudo archlinux-java set java-17-openjdk` c
 Lists in [setup/lists/tools](../setup/lists/tools). Everything goes in your home folder.
 
 - `runtimes`: more versions of Node, pnpm, Zig, Ruby and others with mise. None is switched on for you: `mise use node@20.12.0` in a project does that.
-- `python`: command line tools with uv, each in an environment of its own. Also Python 3.10 to 3.15, and `~/.local/share/venvs/dev312`, the Python 3.12 that `python` and `pip` use in zsh.
+- `python`: command line tools with uv, each in an environment of its own. Also Python 3.10 to 3.15, and `~/.local/share/venvs/dev312`, the Python 3.12 that `python` and `pip` use in zsh. That folder stays when you remove the part, because by then it holds packages of yours.
 - `node`: npm packages in `~/.local`. wrangler is held at one version on purpose; change the number in the list for another.
 - `binaries`: programs that only exist as GitHub releases. Version and checksum are in the list, and one that does not match is not installed.
 - Rust with rust-analyzer, the two Go plugins for protobuf, and bpytop from the AUR.

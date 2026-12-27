@@ -4,19 +4,23 @@ recommended=yes
 
 runtime_has() { mise where "$1" >/dev/null 2>&1; }
 runtime_do() { mise install -y -q "$1" >/dev/null 2>&1 && mark "runtime $1"; }
-runtime_undo() { runtime_has "$1" || return 0; marked "runtime $1" || return 0; mise uninstall -y "$1" >/dev/null && unmark "runtime $1"; }
+runtime_undo() { runtime_has "$1" || return 0; marked "runtime $1" || return 0; mise uninstall -y -q "$1" >/dev/null 2>&1 && unmark "runtime $1"; }
 
 python_has() { uv python find --managed-python --no-python-downloads "$1" >/dev/null 2>&1; }
 python_do() { uv python install -q --no-bin "$1" && mark "python $1"; }
-python_undo() { python_has "$1" || return 0; marked "python $1" || return 0; uv python uninstall -q "$1" && unmark "python $1"; }
+python_undo() {
+  [[ $1 != 3.12 || ! -e $HOME/$venv ]] || { note "Python 3.12 stays, because ~/$venv uses it"; return 0; }
+  python_has "$1" || return 0; marked "python $1" || return 0; uv python uninstall -q "$1" && unmark "python $1"
+}
 
 venv=.local/share/venvs/dev312
 venv_has() { [[ -x $HOME/$venv/bin/pip ]] && "$HOME/$venv/bin/python" -c 'import sys; sys.exit(sys.version_info[:2] != (3, 12))' 2>/dev/null; }
+# No undo: what you installed in it since is yours.
 venv_do() { uv venv -q --python 3.12 --seed "$HOME/$venv" && mark "venv dev312"; }
 
 uvtool_has() { [[ -d $(uv tool dir)/$1 ]] && uv tool list 2>/dev/null | grep -q "^$1 v"; } # NAME, then what uv gets
 uvtool_do() { local name=$1; shift; (($#)) || set -- "$name"; uv tool install -q --python 3.12 "$@" && mark "uvtool $name"; }
-uvtool_undo() { uvtool_has "$1" || return 0; marked "uvtool $1" || return 0; uv tool uninstall -q "$1" && unmark "uvtool $1"; }
+uvtool_undo() { [[ -d $(uv tool dir)/$1 ]] || return 0; marked "uvtool $1" || return 0; uv tool uninstall -q "$1" && unmark "uvtool $1"; }
 
 npm_there() { npm ls -g --prefix "$HOME/.local" --depth 0 "${1%@[0-9]*}" >/dev/null 2>&1; }
 npm_has() { npm ls -g --prefix "$HOME/.local" --depth 0 "$1" >/dev/null 2>&1; }
@@ -54,16 +58,19 @@ aur_do() { can_root && omarchy pkg aur add "$1"; }
 # with COMMAND LABEL: these need a program from the `packages` part
 with() { have "$1" || { later "$2" "$1, from the packages part,"; return 1; }; }
 
+pythons() { local v; for v in 3.10 3.11 3.12 3.13 3.14 3.15; do step "Python $v" python "$v"; done; }
+
 steps() {
   local item name url sha member
   if with mise "language versions"; then while read -r item; do step "$item" runtime "$item"; done < <(read_list tools/runtimes); fi
   if with uv "Python tools"; then
-    for item in 3.10 3.11 3.12 3.13 3.14 3.15; do step "Python $item" python "$item"; done
+    [[ $mode == remove ]] || pythons
     step "~/$venv, a Python 3.12 to work in" venv
     while IFS=$'\t' read -r name item; do
       # shellcheck disable=SC2086  # the second column is a list of arguments
       step "$name" uvtool "$name" $item
     done < <(read_list tools/python)
+    [[ $mode != remove ]] || pythons # last, because the tools run on them
   fi
   if with npm "Node tools"; then while read -r item; do step "$item" npm "$item"; done < <(read_list tools/node); fi
   while IFS=$'\t' read -r name item url sha member; do step "$name $item" binary "$name" "$url" "$sha" "$member"; done < <(read_list tools/binaries)
