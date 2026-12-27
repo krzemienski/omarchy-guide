@@ -70,7 +70,8 @@ setup_webui() {
 }
 webui_start() {
   webui_compose up -d --quiet-pull >/dev/null 2>&1 || { webui_compose up -d 2>&1 | tail -n 5; return 1; }
-  for _ in {1..90}; do webui_up && return; sleep 2; done
+  say "  waiting for Open WebUI; its first start downloads about 1 GB"
+  for _ in {1..450}; do webui_up && return; sleep 2; done
   fail "Open WebUI does not answer: docker logs open-webui"
   return 1
 }
