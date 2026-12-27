@@ -105,6 +105,12 @@ run --theme; is "theme without a name" "$code" 2
 
 # the real parts, and what is written about them
 cd "$repo" || exit 1
+got=$(
+  here=$repo mode=check; source setup/lib.sh; source setup/parts/desktop.sh
+  mkdir -p "$HOME/.local/state/gnome-ways" "$installed"; cp -r gnome-ways/. "$installed/"; echo tiling >"$HOME/.local/state/gnome-ways/pieces"
+  all_has && echo fine; echo apps >>"$HOME/.local/state/gnome-ways/pieces"; all_has || echo "needs the switcher"
+)
+is "desktop: the switcher counts only when its piece is on" "$(paste -sd' ' <<<"$got")" "fine needs the switcher"
 for file in setup/parts/*.sh; do
   part=$(basename "$file" .sh)
   is "$part is described" "$(grep -c "^## $part\$" docs/parts.md) $(grep -cF "| [\`$part\`]" README.md) $(grep -c "^all_parts=.*\b$part\b" setup/lib.sh)" "1 1 1"
