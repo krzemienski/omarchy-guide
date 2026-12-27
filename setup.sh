@@ -2,6 +2,7 @@
 # Turn a fresh Omarchy 4 into this setup, or compare, update or undo it.
 #
 #   ./setup.sh                      the recommended parts; shows them and asks once
+#   ./setup.sh all                  every part, also the large ones
 #   ./setup.sh PART...              only these parts, for example: ./setup.sh shell themes
 #   ./setup.sh --list               every part, what it does, and which are recommended
 #   ./setup.sh --check [PART...]    compare this machine with the setup; changes nothing
@@ -19,7 +20,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 source "$here/setup/lib.sh"
 
 usage() { sed -n '2,/^set /p' "$0" | sed -e '/^set /d' -e 's/^# \{0,1\}//'; }
-mode=apply yes=false list=false chosen=()
+mode=apply yes=false list=false everything=false chosen=()
 while (($#)); do
   case $1 in
   --list) list=true ;;
@@ -32,6 +33,7 @@ while (($#)); do
   --plain) export SETUP_PLAIN=1 ;;
   -h | --help) usage; exit ;;
   -*) die "unknown option: $1 (try --help)" ;;
+  all) everything=true ;;
   *) [[ -f $here/setup/parts/$1.sh ]] || die "unknown part: $1 (try --list)"; chosen+=("$1") ;;
   esac
   shift
@@ -49,7 +51,11 @@ fi
 ((EUID != 0)) || die "run this as your normal user, not with sudo; it asks for your password when it needs it"
 [[ -d /usr/share/omarchy && -d $HOME/.config/hypr ]] || die "this needs Omarchy 4, and one login to its desktop"
 
-if ((${#chosen[@]} == 0)); then
+if $everything; then
+  chosen=()
+  for part in "${all_parts[@]}"; do [[ $mode == remove ]] && ! was_applied "$part" || chosen+=("$part"); done
+  ((${#chosen[@]})) || { echo "Nothing from this setup is on this machine."; exit; }
+elif ((${#chosen[@]} == 0)); then
   [[ $mode != remove ]] || die "name the parts to remove, for example: ./setup.sh --remove shell (or: --remove all)"
   for part in "${all_parts[@]}"; do
     read_about "$part"

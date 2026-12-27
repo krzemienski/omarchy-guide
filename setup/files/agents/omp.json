@@ -1,0 +1,53 @@
+{
+  "modelPresets": {
+    "local": {
+      "modelRoles": {
+        "default": "ollama/gemma4:12b-it-q4_K_M",
+        "smol": "ollama/gemma4:12b-it-q4_K_M",
+        "slow": "ollama/gemma4:12b-it-q4_K_M",
+        "vision": "ollama/gemma4:12b-it-q4_K_M",
+        "plan": "ollama/gemma4:12b-it-q4_K_M",
+        "commit": "ollama/gemma4:12b-it-q4_K_M",
+        "tiny": "ollama/gemma4:12b-it-q4_K_M",
+        "memory": "ollama/gemma4:12b-it-q4_K_M",
+        "task": "ollama/gemma4:12b-it-q4_K_M",
+        "advisor": "ollama/gemma4:12b-it-q4_K_M:off",
+        "widget": "ollama/gemma4:12b-it-q4_K_M",
+        "judge": "ollama/gemma4:12b-it-q4_K_M"
+      }
+    }
+  },
+  "statusLine.preset": "compact",
+  "display.subagentLivePreview": true,
+  "defaultThinkingLevel": "auto",
+  "providers.autoThinkingMaxEffort": "max",
+  "advisor.enabled": true,
+  "contextPromotion.enabled": true,
+  "compaction.experimentalContextManagement": true,
+  "compaction.thresholdPercent": 90,
+  "snapcompact.systemPrompt": "none",
+  "snapcompact.toolResults": false,
+  "memory.backend": "sharpshooter",
+  "autolearn.enabled": true,
+  "autolearn.autoContinue": true,
+  "hindsight.scoping": "per-project-tagged",
+  "hindsight.globalScope": true,
+  "astGrep.enabled": true,
+  "computer.enabled": true,
+  "ratchet.enabled": false,
+  "github.enabled": true,
+  "lsp.diagnosticsOnEdit": true,
+  "bash.allowCompoundCommands": true,
+  "bashInterceptor.enabled": true,
+  "task.autoParallel": "on",
+  "task.steps": true,
+  "task.structured": true,
+  "task.enableEffort": true,
+  "task.perCallModel": "on",
+  "task.enableLsp": true,
+  "plan.autosave": true,
+  "extensionRenderers.assistantText": true,
+  "extensionRenderers.transcriptPresenters": true,
+  "spotlight.experiment.enabled": true,
+  "dev.perfSampling": false
+}

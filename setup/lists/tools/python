@@ -1,0 +1,17 @@
+# Command line tools written in Python, each in an environment of its own: name, then what to give uv if it differs
+cookiecutter
+yq
+basedpyright
+claude-code-tools
+claude-usage-monitor
+llm-tldr
+nano-pdf
+ouroboros-ai
+specify-cli
+trafilatura
+amplifier	git+https://github.com/microsoft/amplifier
+aider-chat	--with pip aider-chat
+openhands
+openai-whisper
+browser-use
+vexor	--with tokenizers<1 vexor

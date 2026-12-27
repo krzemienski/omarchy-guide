@@ -1,0 +1,5 @@
+# Local models: name, download, what for. All of them fit a card with 16 GB; with less, delete the lines that do not.
+gemma4:12b-it-q4_K_M	8.0 GB	claude-local and omp-local, chat and pictures
+qwen3.5:9b-q4_K_M	6.6 GB	a second opinion, small and quick
+qwen3.5:9b-q8_0	10 GB	the same, more exact
+qwen3-embedding:4b	2.5 GB	search by meaning (vexor)

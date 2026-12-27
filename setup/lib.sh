@@ -78,6 +78,7 @@ skip() { line skipped "$*"; }
 # --- private values ---------------------------------------------------------------
 
 private() { # NAME -> its value, empty when not set. The file is read as text, never run.
+  if [[ $1 == OMNIROUTE_HOST ]]; then private OMNIROUTE_URL | sed -E 's#^https?://##; s#[:/].*##'; return; fi
   sed -n "s/^[[:space:]]*$1=//p" "$private_conf" 2>/dev/null | tail -n 1 | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'\$/\1/"
 }
 needs() { # LABEL NAME...: false, and says so, when a value is missing
@@ -91,6 +92,11 @@ needs() { # LABEL NAME...: false, and says so, when a value is missing
 # The value a setting had before this setup changed it, kept once.
 remember_was() { mkdir -p "$state/was"; [[ -e $state/was/$1 ]] || printf '%s\n' "$2" >"$state/was/$1"; }
 the_was() { cat "$state/was/$1" 2>/dev/null; rm -f "$state/was/$1"; } # read once, when it is put back
+
+# What this setup installed itself, so that removing never takes something you had before.
+mark() { mkdir -p "$state"; grep -Fxqs -- "$1" "$state/made" || printf '%s\n' "$1" >>"$state/made"; }
+marked() { grep -Fxqs -- "$1" "$state/made" || { note "was here before this setup, left alone: ${1#* }"; return 1; }; }
+unmark() { K=$1 awk '$0 != ENVIRON["K"]' "$state/made" >"$state/made.new" && mv "$state/made.new" "$state/made"; }
 
 # --- packages ---------------------------------------------------------------------
 
@@ -179,6 +185,32 @@ setting_undo() {
   [[ -e $key ]] && setting_has "$@" || { note "changed since, or not from this setup: $(tilde "$file")"; return 0; }
   O=$(<"$key") L=$3 awk '$0 == ENVIRON["L"] && !done { done = 1; if (ENVIRON["O"] != "") print ENVIRON["O"]; next } { print }' "$file" >"$file.new-setup" &&
     cat "$file.new-setup" >"$file"; rm -f "$file.new-setup" "$key"
+}
+
+# Settings in a JSON file that is otherwise yours: ours are merged in, and undoing puts back the
+# earlier value of each one that is still ours.
+json_has() { [[ -f $HOME/$2 ]] && jq -e --slurpfile t "$(source_of "$1")" '(. * $t[0]) == .' "$HOME/$2" >/dev/null 2>&1; } # NAME DEST
+json_there() { [[ -f $HOME/$2 ]]; }
+json_do() {
+  local dest=$HOME/$2 was=$state/json/$2/${1##*/} other
+  mkdir -p "$(dirname "$dest")" "$(dirname "$was")" || return 1
+  [[ -s $dest ]] || (umask 077; echo '{}' >"$dest")
+  jq -e 'type == "object"' "$dest" >/dev/null 2>&1 || { note "$(tilde "$dest") is not plain JSON, left alone"; return 1; }
+  for other in "$(dirname "$was")"/*.json "$dest"; do [[ ! -f $other ]] || break; done # as it was before any of ours
+  [[ -e $was ]] || (umask 077; cat "$other" >"$was")
+  (umask 077; jq --slurpfile t "$(source_of "$1")" '. * $t[0]' "$dest" >"$dest.new-setup") && cat "$dest.new-setup" >"$dest"; rm -f "$dest.new-setup"
+}
+json_undo() {
+  local dest=$HOME/$2 was=$state/json/$2/${1##*/}
+  [[ -f $was && -f $dest ]] || { note "not from this setup, left alone: $(tilde "$dest")"; return 0; }
+  (umask 077; jq --slurpfile t "$(source_of "$1")" --slurpfile w "$was" '
+    . as $now | reduce ($t[0] | paths(type != "object")) as $p (.;
+      if ($now | getpath($p)) != ($t[0] | getpath($p)) then .
+      elif ($w[0] | try getpath($p) catch null) != null then setpath($p; $w[0] | getpath($p))
+      else delpaths([$p]) end)
+    | reduce ([$t[0] | paths(type == "object")] | sort_by(-length))[] as $p (.;
+      if getpath($p) == {} and ($w[0] | try getpath($p) catch null) == null then delpaths([$p]) else . end)' "$dest" >"$dest.new-setup") &&
+    cat "$dest.new-setup" >"$dest" && rm -f "$was"; rm -f "$dest.new-setup"
 }
 
 # --- git repositories --------------------------------------------------------------

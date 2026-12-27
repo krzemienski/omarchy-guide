@@ -1,0 +1,8 @@
+# npm packages in ~/.local. wrangler stays on the version my projects use.
+wrangler@4.30.0
+vercel
+repomix
+typescript
+typescript-language-server
+droid
+chrome-devtools-mcp

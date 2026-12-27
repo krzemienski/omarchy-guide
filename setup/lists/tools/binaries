@@ -1,0 +1,8 @@
+# Single programs from their GitHub releases: command, version, address, sha256, name inside the archive
+cs	v1.0.20	https://github.com/smtg-ai/claude-squad/releases/download/v1.0.20/claude-squad_1.0.20_linux_amd64.tar.gz	42574a4e1700119774f21fb4ced45df4fb1e0bde74a2132e7bca537b050c4863	claude-squad
+aoe	v1.30.0	https://github.com/agent-of-empires/agent-of-empires/releases/download/v1.30.0/aoe-linux-amd64.tar.gz	b2cc831c25da954bd5ed3328aff923a3b311010159012d86aa987dfc3cc5e566	aoe-linux-amd64
+rtk	v1.4.0	https://github.com/rtk-ai/rtk/releases/download/v1.4.0/rtk-x86_64-unknown-linux-musl.tar.gz	de84bd34266d0bcf78b7a33c94e603611ad29df3eacf8cc24cec411466d141c9	rtk
+hadolint	v2.17.0	https://github.com/hadolint/hadolint/releases/download/v2.17.0/hadolint-linux-x86_64	f6b18723466c74b16396a3d9a7018a7822592978a7246ddb6f4e2de1357706b3	-
+trufflehog	v3.100.2	https://github.com/trufflesecurity/trufflehog/releases/download/v3.100.2/trufflehog_3.100.2_linux_amd64.tar.gz	95768c11ecada399e88df145e9ea00fee3a83f473a63498892b492b168b06ee6	trufflehog
+supabase	v3.7.0	https://github.com/supabase/cli/releases/download/v3.7.0/supabase_3.7.0_linux_amd64.tar.gz	d2e87eaf79f96dce47c3fbfb116e0e83afdd8d4bc8c5ef83261d4eb074e6b3c1	supabase
+aws-iam-authenticator	v0.7.25	https://github.com/kubernetes-sigs/aws-iam-authenticator/releases/download/v0.7.25/aws-iam-authenticator_0.7.25_linux_amd64	c9fea917388c9d629425220269a638ece73ce28fa7293f535f70e80912b21972	-

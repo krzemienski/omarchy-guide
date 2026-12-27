@@ -1,0 +1,10 @@
+# mise: a second version next to the system's, used with `mise use` in a project
+node@20.12.0
+node@20.19.0
+node@22.24.0
+pnpm@10.14.0
+zig@0.15.2
+ruby@4.0
+age@1.2.1
+sops@3.9.3
+git-cliff@2.6.0

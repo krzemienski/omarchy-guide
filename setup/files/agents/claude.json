@@ -1,0 +1,12 @@
+{
+  "effortLevel": "high",
+  "alwaysThinkingEnabled": true,
+  "autoCompactEnabled": true,
+  "autoMemoryEnabled": true,
+  "askUserQuestionTimeout": "60s",
+  "teammateMode": "tmux",
+  "verbose": true,
+  "env": {
+    "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"
+  }
+}

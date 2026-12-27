@@ -19,6 +19,7 @@
 !/tools/hyper-themes/
 !/tools/theme-store/
 !/tools/check-private.sh
+!/tools/agent-library.sh
 
 /gnome-ways/lab/
 /share/hyper-black/showcase/*.mp4

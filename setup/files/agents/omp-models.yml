@@ -1,0 +1,26 @@
+providers:
+  omniroute:
+    baseUrl: @@OMNIROUTE_URL@@/v1
+    apiKey: '!secret-tool lookup service omniroute host @@OMNIROUTE_HOST@@'
+    api: openai-completions
+    discovery:
+      type: openai-models-list
+    compat:
+      thinkingFormat: openai
+    modelOverrides:
+      'cx/*': { api: openai-responses }
+      'codex/*': { api: openai-responses }
+      'claude/codex/*': { api: openai-responses }
+      'codex/*-image': { api: openai-images }
+      'claude/codex/*-image': { api: openai-images }
+      'codex/gpt-image-*': { api: openai-images }
+      'claude/codex/gpt-image-*': { api: openai-images }
+      'gc/grok-4*': { api: openai-responses }
+      'grok-cli/grok-4*': { api: openai-responses }
+      grok-cli/grok-tts: { api: openai-speech }
+      nvidia/fastpitch: { api: openai-speech }
+      nvidia/tacotron2: { api: openai-speech }
+      grok-cli/grok-voice-transcribe-2.0: { api: openai-transcriptions }
+      nvidia/parakeet-ctc-1.1b-asr: { api: openai-transcriptions }
+      nvidia/openai/whisper-large-v3: { api: openai-transcriptions }
+      nvidia/nv-embedqa-e5-v5: { api: openai-embeddings }
