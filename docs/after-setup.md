@@ -31,4 +31,4 @@ These hold keys or private work, so they are not in this repository. Copy them o
 
 - **AgentKit** (`ak` and its plugin) is licensed to a person. Install it with your own account.
 - **Android SDK**: it has a licence only you can accept. `~/.zshrc` finds it in `~/Android/Sdk`.
-- **Chrome** and its extensions come with your Google account: `omarchy install browser chrome`.
+- **Chrome's extensions and bookmarks** come with your Google account, when you sign in to Chrome.

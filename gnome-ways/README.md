@@ -44,7 +44,7 @@ All settings and their meaning are in [settings.lua](hypr/gnome_ways/settings.lu
 - With `workspaces`, Super+Home goes to the first workspace and Super+Ctrl+Home restores a saved window width. Omarchy's own message after saving still names Super+Home.
 - `animations` also sets how fast Omarchy's password dialog fades (0.25 s); Hyprland has one time for all such surfaces, and Omarchy's other panels do not fade.
 - `touchpad` takes over the three-finger and four-finger gestures it uses. If your own `input.lua` already has a three-finger `horizontal` gesture, or sets `omarchy_default_gestures = false` with its own gestures, Hyprland reports a gesture error and `apply touchpad` takes itself back. Delete those lines first, or leave `touchpad` out.
-- The direction of two-finger scrolling stays yours. For GNOME's direction, put `hl.config({ input = { touchpad = { natural_scroll = true } } })` in `input.lua`.
+- The direction of two-finger scrolling is not part of any piece. `./setup.sh desktop` sets GNOME's with one line in `input.lua`: `hl.config({ input = { touchpad = { natural_scroll = true } } })`.
 - `workspaces` keeps one empty workspace alive with a `persistent` rule. A `persistent` rule of your own for that same number is switched off when the spare one moves on, until the next reload.
 - Touchpad swipes and swipes from the screen's edge share `swipe_distance`. At 0.15 a short swipe on the screen is enough, but turning back halfway on the touchpad still changes workspace. At 0.5 turning back works, and the screen needs a very long swipe.
 - Tested with the versions in `tested-versions`. `./gnome-ways check` compares them with your machine.

@@ -29,13 +29,15 @@ Lists in [setup/lists/tools](../setup/lists/tools). Everything goes in your home
 
 zsh with completions, history and the powerlevel10k prompt. Ghostty and tmux start it. Your login shell stays bash, because Omarchy's own scripts expect it. In Ghostty and tmux only single lines change; the rest of those files stays yours. The text size becomes 14 in Omarchy's own scale, for the shell, apps and terminals together.
 
-`p10k configure` makes another prompt. Your version is then left alone by `--remove`, and kept as a copy if you run the setup again.
+`p10k configure` makes another prompt. Your version is then left alone by `--remove`, and kept as a copy if you run the setup again. What you or an installer add at the end of `~/.zshrc` or `~/.p10k.zsh` stays in place, also in an update.
 
 ## desktop
 
 GNOME's way of working in seven pieces: apps, tiling, workspaces, shortcuts, touchpad, touchscreen and animations. The setup switches all of them on. [gnome-ways/README.md](../gnome-ways/README.md) has the pieces, their settings and their limits, and [SHORTCUTS.md](../gnome-ways/SHORTCUTS.md) every key.
 
-To leave one out, also for later updates:
+It also turns the touchpad's scrolling around, so that the page follows your fingers as in GNOME. That is one line in `~/.config/hypr/input.lua`; set it to `false` for the other direction, and updates leave it that way.
+
+To leave a piece out, also for later updates:
 
 ```bash
 ./gnome-ways/gnome-ways remove touchpad
@@ -85,6 +87,8 @@ Claude Code, Oh My Pi, OpenCode, Codex, Gemini, Cursor, Grok, Qwen, Amp, aichat 
 Superwhisper, which Omarchy brings along. Hold Ctrl+D to talk, or press Ctrl+Shift+D to start and stop. In a terminal Ctrl+D therefore no longer closes the shell; type `exit`. To change that: `superwhisper shortcuts set hold "Super+D"`.
 
 ## apps
+
+Google Chrome becomes the default browser, installed if it is missing. `omarchy default browser firefox` chooses another, and updates keep to it.
 
 Hyper 3.4.1, checked against its checksum, and two commands:
 

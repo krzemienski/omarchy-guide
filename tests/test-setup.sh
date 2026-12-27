@@ -68,8 +68,11 @@ run --check; is "check is content" "$code" 0
 jq '.deep.y = 99' "$HOME/.settings.json" >"$T/j" && cat "$T/j" >"$HOME/.settings.json"
 run --yes --remove one; is "undo puts your files back" "$(texts)" "$before"
 is "and your settings, except what you changed since" "$(json)" '{"a":7,"b":"keep","deep":{"y":99}}'
-run --yes one; echo edited >>"$HOME/.conf"; run --yes --remove one; is "an edited file is left alone" "$(tail -n 1 "$HOME/.conf")" edited
-run --yes one; is "and kept before it is replaced" "$(tail -qn 1 "$HOME"/.local/state/omarchy-setup/kept/*/.conf)" edited
+run --yes one; echo edited >>"$HOME/.conf"; run --yes one; is "a line added at the end stays" "$(tail -n 1 "$HOME/.conf") $(count yours)" "edited 1"
+sed -i 's/kept = 1/kept = 2/' "$T/r/setup/files/conf"; run --yes one; is "also through an update" "$(paste -sd';' "$HOME/.conf")" "theirs = router.example;kept = 2;edited"
+sed -i 's/kept = 2/kept = 1/' "$T/r/setup/files/conf"
+run --yes --remove one; is "an edited file is left alone" "$(tail -n 1 "$HOME/.conf")" edited
+run --yes one; is "and kept before it is replaced" "$(tail -qn 1 "$HOME"/.local/state/omarchy-setup/kept/*/.conf | sort -u)" edited
 run --yes two; is "a wrong checksum is not installed, and is named" "$code $(ls "$HOME/.local/bin") $(grep -c 'two: FAILED  tampered' "$T/out")" "1 good-tool 1"
 run --yes --remove all; is "all: only what was set up" "$code $(ls -A "$HOME/.local/bin")$(cat "$HOME/.local/state/omarchy-setup/parts")" "0 "
 run --yes --remove all; is "nothing left to remove" "$code" 0

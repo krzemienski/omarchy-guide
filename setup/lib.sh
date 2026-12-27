@@ -6,7 +6,7 @@ all_parts=(packages tools shell hardware desktop bar monitor themes ai agents di
 state=${XDG_STATE_HOME:-$HOME/.local/state}/omarchy-setup
 private_conf=${XDG_CONFIG_HOME:-$HOME/.config}/omarchy-setup/private.conf
 stamp=$(date +%Y%m%dT%H%M%S)
-results=$(mktemp); trap 'rm -f "$results" "$results.src"' EXIT
+results=$(mktemp); trap 'rm -f "$results" "$results.src" "$results.added"' EXIT
 export here state stamp results private_conf
 
 die() { echo "setup: $*" >&2; exit 2; }
@@ -162,11 +162,15 @@ source_of() { # NAME: the file as it should be. @@NAME@@ is a private value; a l
   done
   (umask 077; printf '%s\n' "$text" >"$out"); echo "$out"
 }
-file_has() { [[ -f $HOME/$2 ]] && cmp -s "$(source_of "$1")" "$HOME/$2"; }
+begins() { [[ -f $1 && -f $2 ]] && cmp -s -n "$(stat -c %s "$1")" -- "$1" "$2"; } # does file 2 begin with all of file 1?
+file_has() { # lines added at the end are fine: many installers put theirs into .zshrc
+  local src; src=$(source_of "$1"); begins "$src" "$HOME/$2" || return 1
+  cmp -s "$src" "$HOME/$2" || yours=yours
+}
 file_there() { [[ -e $HOME/$2 ]]; }
 file_do() { file_from "$(source_of "$1")" "$2" "${3:-644}"; } # NAME DEST-IN-HOME [MODE]
 file_from() { # FILE DEST-IN-HOME MODE
-  local dest=$HOME/$2 src=$1
+  local dest=$HOME/$2 src=$1 wrote=$state/wrote/$2 added=""
   mkdir -p "$(dirname "$dest")" "$state" || return 1
   if [[ -e $dest || -L $dest ]]; then
     local known; known=$(recorded "$dest")
@@ -174,12 +178,15 @@ file_from() { # FILE DEST-IN-HOME MODE
       mkdir -p "$(dirname "$state/before/$2")" && cp -P -- "$dest" "$state/before/$2" || return 1
       note "your $(tilde "$dest") is kept in $(tilde "$state/before/$2")"
     elif [[ $known != "$(sum "$dest")" ]]; then
+      if begins "$wrote" "$dest"; then added=$results.added; (umask 077; tail -c "+$(($(stat -c %s "$wrote") + 1))" "$dest" >"$added"); fi
       mkdir -p "$(dirname "$state/kept/$stamp/$2")" && cp -P -- "$dest" "$state/kept/$stamp/$2" || return 1
-      note "you had changed $(tilde "$dest"); your version is in $(tilde "$state/kept/$stamp/$2")"
+      note "you had changed $(tilde "$dest"); your version is in $(tilde "$state/kept/$stamp/$2")${added:+, and what was added at the end stays}"
     fi
   fi
   install -m "$3" -- "$src" "$dest.new-setup" && mv -f -- "$dest.new-setup" "$dest" || return 1
   forget "$dest"; printf '%s\t%s\n' "$(sum "$dest")" "$dest" >>"$record"
+  mkdir -p "$(dirname "$wrote")" && (umask 077; cat "$dest" >"$wrote")
+  [[ -z $added ]] || { cat "$added" >>"$dest"; rm -f "$added"; }
 }
 file_undo() {
   local dest=$HOME/$2 known; known=$(recorded "$dest")

@@ -1,4 +1,4 @@
-about="the Hyper terminal, and two commands that install and remove AppImages like real apps"
+about="Chrome as the browser, the Hyper terminal, and two commands that install and remove AppImages like real apps"
 recommended=yes
 # Their page: share/appimage/README.md
 hyper_url=https://github.com/vercel/hyper/releases/download/v3.4.1/Hyper-3.4.1.AppImage
@@ -18,7 +18,12 @@ hyper_do() {
 # --extract-and-run: this AppImage has the old runtime, and this way it needs no extra package.
 hyper_undo() { [[ ! -f $HOME/.local/share/applications/hyper.desktop ]] || { marked "app hyper" || return 0; "$here/share/appimage/appimage-remove" hyper >/dev/null && unmark "app hyper"; }; }
 
+browser_get() { omarchy default browser 2>/dev/null; }
+# --install: a missing browser is installed right here, not in a window of its own.
+browser_set() { [[ -z $1 ]] || { { [[ $1 != chrome ]] || have google-chrome-stable || can_root; } && omarchy default browser --install "$1" >/dev/null; }; }
+
 steps() {
+  step "Chrome is the default browser" value browser chrome browser
   step "appimage-install" tool appimage-install
   step "appimage-remove" tool appimage-remove
   step "Hyper 3.4.1" hyper

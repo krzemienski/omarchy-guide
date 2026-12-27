@@ -26,6 +26,8 @@ all_do() {
 all_undo() { [[ ! -s $HOME/.local/state/gnome-ways/pieces ]] || "$ways" undo --yes; }
 
 steps() {
+  # The direction GNOME scrolls in. A line of its own in your input.lua; Hyprland reloads by itself.
+  step "touchpad: the page follows the fingers" setting .config/hypr/input.lua '^hl\.config\(\{ input = \{ touchpad = \{ natural_scroll = ' 'hl.config({ input = { touchpad = { natural_scroll = true } } })'
   if [[ $mode == check ]]; then for p in "${pieces[@]}"; do step "$p" piece "$p"; done; return; fi
   if chosen; then mapfile -t pieces <"$HOME/.local/state/gnome-ways/pieces"; fi
   if [[ $mode == dry ]]; then "$ways" apply "${pieces[@]}" --dry-run 2>&1 | grep 'covered by' | sed 's/^/    a shortcut of yours gets a new meaning: /'; fi

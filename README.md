@@ -47,7 +47,7 @@ To choose for yourself:
 | [`themes`](docs/parts.md#themes) | the ten Hyper themes, also for Ghostty, Oh My Pi, Claude Code and VS Code |
 | [`agents`](docs/parts.md#agents) | eleven coding agents, their settings, 55 Claude Code plugins, your own router and skills |
 | [`dictation`](docs/parts.md#dictation) | hold Ctrl+D and talk |
-| [`apps`](docs/parts.md#apps) | the Hyper terminal, and AppImages that install like real apps |
+| [`apps`](docs/parts.md#apps) | Chrome as the browser, the Hyper terminal, and AppImages that install like real apps |
 | **Only when you name them, or with `all`** | |
 | [`ai`](docs/parts.md#ai) | CUDA, PyTorch, Jupyter and Ollama with four models, on an NVIDIA card (27 GB of models) |
 | [`remote`](docs/parts.md#remote) | SSH with keys only, and a tunnel to your own relay server |
