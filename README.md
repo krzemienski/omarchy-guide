@@ -16,6 +16,8 @@ cd ~/omarchy-guide
 ./setup.sh all           # or everything, also the large downloads
 ```
 
+Want your name in git, your own router or remote access set up in the same go? Fill in [your own values](#your-own-values) first.
+
 Run it in a terminal: it asks for your password when it installs packages. If it stops halfway, run it again; what is already right is left alone. Then do the few things only you can do: [After the setup](docs/after-setup.md).
 
 To choose for yourself:
