@@ -45,8 +45,12 @@ ai-gpu status               # who holds the graphics card
 ai-gpu image                # make room for images; also: chat, video, free
 comfy-run --list            # the saved workflows and their options
 comfy-run zimage --prompt "a red fox in snow"
-comfy-run ltx25-t2v --watch # logs heat and memory, and stops the job at 90 °C
+comfy-run video-fast --watch --prompt "..."  # 5 seconds; logs heat and memory, stops the job at 90 °C
+comfy-run video-quality --image photo.png    # larger and slower; the clip starts from the image
 ```
+
+Chat and images take turns on the card by themselves: `ai-gpu-gate` sits in front of ComfyUI, lets a
+reply finish, unloads the chat model before a new job, and frees ComfyUI after two idle minutes.
 
 Models: `nick-daily` (general, reads images), `nick-fast`, `nick-coder`, `nick-large` (slow).
 

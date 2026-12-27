@@ -7,8 +7,8 @@ User=comfyui
 Group=comfyui
 WorkingDirectory=/srv/ai/ComfyUI
 Environment=HOME=/srv/ai/user PYTHONUNBUFFERED=1 HF_HUB_OFFLINE=1 DO_NOT_TRACK=1
-# ComfyUI has no login: it must never listen on anything but this machine.
-ExecStart=/srv/ai/ComfyUI/.venv/bin/python main.py --listen 127.0.0.1 --port 8188 \
+# ComfyUI has no login: it must never listen on anything but this machine. Port 8188 is gpu-gate, in front of it.
+ExecStart=/srv/ai/ComfyUI/.venv/bin/python main.py --listen 127.0.0.1 --port 8187 \
   --disable-all-custom-nodes --disable-auto-launch --extra-model-paths-config /srv/ai/extra_model_paths.yaml \
   --input-directory /srv/ai/input --output-directory /srv/ai/output \
   --temp-directory /srv/ai/user --user-directory /srv/ai/user --database-url sqlite:////srv/ai/user/comfyui.db

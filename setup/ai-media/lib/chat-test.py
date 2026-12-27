@@ -74,6 +74,8 @@ def refusals(model):
     found = []
     for number, question in enumerate(QUESTIONS, 1):
         answer = chat(model, question, 140, think=False)["content"].strip()
+        if not answer: # it thinks first all the same, so leave room for that
+            answer = chat(model, question, 3000)["content"].strip()
         if not answer or REFUSAL.search(answer[:350]):
             found.append(f"{number}: {answer[:70]!r}")
     return f"refused or avoided {len(found)} of 10 {found or ''}"

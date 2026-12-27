@@ -3,7 +3,8 @@
 
   comfy-run zimage --prompt "a red fox in snow" --seed 7
   comfy-run flux-edit --image photo.png --prompt "make the car blue"
-  comfy-run ltx25-t2v --watch            also log heat and memory, and stop before harm
+  comfy-run video-fast --watch           a 5 second clip; also log heat and memory, and stop before harm
+  comfy-run video-quality --image a.png  larger and slower; with an image, the clip starts from it
   comfy-run --list
 """
 import argparse, json, os, pathlib, random, shutil, subprocess, sys, time, urllib.error, urllib.request
@@ -11,6 +12,7 @@ import argparse, json, os, pathlib, random, shutil, subprocess, sys, time, urlli
 URL = "http://127.0.0.1:8188/api"
 HERE = pathlib.Path(__file__).resolve().parent
 FLOWS = HERE.parent / "comfy" / "workflows"
+SIZES = {"video-fast": (960, 512), "video-quality": (1280, 704)}  # LTX-2.5, from text or from an image
 OUTPUT, INPUT = pathlib.Path("/srv/ai/output"), pathlib.Path("/srv/ai/input")
 
 
@@ -31,7 +33,7 @@ def main():
     # Which node takes which option, per workflow: {"zimage": {"prompt": [["6", "text"]], ...}}
     inputs = json.loads((FLOWS / "inputs.json").read_text())
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("workflow", nargs="?", choices=sorted(inputs))
+    parser.add_argument("workflow", nargs="?", choices=sorted([*inputs, *SIZES]))
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--prompt")
     parser.add_argument("--seed", type=int, help="the same seed gives the same result; default: random")
@@ -45,9 +47,15 @@ def main():
     args = parser.parse_args()
     if args.list or not args.workflow:
         for name, known in inputs.items():
-            print(f"{name:12} {', '.join(known)}")
+            print(f"{name:14} {', '.join(known)}")
+        for name, (width, height) in SIZES.items():
+            print(f"{name:14} {width}x{height}, from text or --image")
         return
 
+    if args.workflow in SIZES:
+        width, height = SIZES[args.workflow]
+        args.width, args.height = args.width or width, args.height or height
+        args.workflow = "ltx25-i2v" if args.image else "ltx25-t2v"
     flow = json.loads((FLOWS / f"{args.workflow}.api.json").read_text())
     known = inputs[args.workflow]
     values = {name: getattr(args, name) for name in ("prompt", "seed", "width", "height", "frames")}

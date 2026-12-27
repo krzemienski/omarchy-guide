@@ -63,15 +63,20 @@ a = torch.rand(2048, 2048, device='cuda:0'); assert torch.isfinite(a @ a).all()
 print('  ok       torch', torch.__version__, 'on', torch.cuda.get_device_name(0))" || { fail "torch cannot use the GPU"; return 1; }
 }
 comfy_service() {
-  local restart=false
+  local restart=false gate=false
   root_file "$KIT/comfy/extra_model_paths.yaml" "$comfy_home/extra_model_paths.yaml" && restart=true
   root_file "$KIT/files/comfyui.service" /etc/systemd/system/comfyui.service && restart=true
+  root_file "$KIT/bin/gpu-gate" /usr/local/lib/ai-media/gpu-gate && gate=true
+  root_file "$KIT/files/ai-gpu-gate.service" /etc/systemd/system/ai-gpu-gate.service && gate=true
+  if $restart || $gate; then root systemctl daemon-reload; fi
   if $restart || ! systemctl is-active -q comfyui; then
-    root systemctl daemon-reload
     root systemctl enable -q comfyui && root systemctl restart comfyui || return 1
   fi
+  if $gate || ! systemctl is-active -q ai-gpu-gate; then
+    root systemctl enable -q ai-gpu-gate && root systemctl restart ai-gpu-gate || return 1
+  fi
   for _ in {1..60}; do comfy_up && return; sleep 2; done
-  fail "ComfyUI does not answer: journalctl -u comfyui"
+  fail "ComfyUI does not answer: journalctl -u comfyui -u ai-gpu-gate"
   return 1
 }
 fetch_models() { # one that needs a login does not stop the others
@@ -91,8 +96,9 @@ made() { # LABEL WORKFLOW [ARGS...]: run it and look at what came out
 
 verify_image() {
   check "ComfyUI answers" comfy_up
+  check "the gate that makes room on the GPU" systemctl is-active -q ai-gpu-gate
   check "it sees the GPU" bash -c "curl -s $comfy_url/api/system_stats | jq -e '.devices[0].type == \"cuda\"'"
-  check "only this machine can reach it" bash -c "! ss -Hltn 'sport = :8188' | awk '{ print \$4 }' | grep -vqE '^(127\.0\.0\.1|172\.30\.77\.1):'"
+  check "only this machine can reach it" bash -c "! ss -Hltn 'sport = :8188 or sport = :8187' | awk '{ print \$4 }' | grep -vqE '^(127\.0\.0\.1|172\.30\.77\.1):'"
   check "its user is not in the docker group" bash -c "! id -nG comfyui | grep -qw docker"
   check "its service cannot see your home folder" bash -c "systemctl show comfyui -p ProtectHome | grep -qx ProtectHome=yes"
   check_models "${image_models[@]}"
@@ -104,8 +110,10 @@ verify_image() {
   made "edited image" flux-edit
 }
 remove_image() {
-  root systemctl disable -q --now comfyui
+  root systemctl disable -q --now ai-gpu-gate comfyui
   restore_root_file /etc/systemd/system/comfyui.service
+  restore_root_file /etc/systemd/system/ai-gpu-gate.service
+  restore_root_file /usr/local/lib/ai-media/gpu-gate
   root systemctl daemon-reload
   root rm -rf "$comfy_home/ComfyUI" "$comfy_home/python" "$comfy_home/.cache"
   if confirm "Delete all image and video models, and everything you made, in $comfy_home?"; then

@@ -1,0 +1,91 @@
+#!/usr/bin/python3 -I
+"""Stands in front of ComfyUI, because the graphics card holds a chat model or an image model, not both.
+
+Everything passes through unchanged. Before a new job, the chat models are unloaded; a reply that is
+still being written is finished first. When ComfyUI has had no job for two minutes, its memory is freed.
+"""
+import asyncio, json, re, time, urllib.request
+
+LISTEN, COMFY, OLLAMA = ("127.0.0.1", 8188), ("127.0.0.1", 8187), "http://127.0.0.1:11434/api"
+NEW_JOB = re.compile(rb"POST (/api)?/prompt[ ?]")
+IDLE = 120
+last_job = 0.0  # 0: nothing to free
+
+
+def ask(url, body=None, wait=10):
+    data = None if body is None else json.dumps(body).encode()
+    request = urllib.request.Request(url, data, {"Content-Type": "application/json"})
+    with urllib.request.urlopen(request, timeout=wait) as answer:
+        text = answer.read()
+    return json.loads(text) if text else {}
+
+
+def unload_chat():
+    until, asked = time.time() + 180, False
+    try:
+        while time.time() < until:
+            loaded = ask(OLLAMA + "/ps").get("models") or []
+            if not loaded:
+                break
+            for model in loaded if not asked else []:
+                print("unloading", model["name"], flush=True)
+                ask(OLLAMA + "/generate", {"model": model["name"], "keep_alive": 0}, 180)
+            asked = True
+            time.sleep(0.5)
+        if asked:
+            time.sleep(1)  # the driver gives the memory back a moment later
+    except OSError as error:  # no Ollama, nothing to unload
+        print("Ollama:", error, flush=True)
+
+
+async def copy(reader, writer, requests=False):
+    global last_job
+    try:
+        while data := await reader.read(65536):
+            if requests and NEW_JOB.match(data):
+                await asyncio.to_thread(unload_chat)
+                last_job = time.time()
+            writer.write(data)
+            await writer.drain()
+    except OSError:
+        pass
+    finally:
+        writer.close()
+
+
+async def serve(reader, writer):
+    try:
+        comfy_reader, comfy_writer = await asyncio.open_connection(*COMFY)
+    except OSError:
+        writer.write(b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 27\r\nConnection: close\r\n\r\nComfyUI is not running yet\n")
+        writer.close()
+        return
+    await asyncio.gather(copy(reader, comfy_writer, True), copy(comfy_reader, writer))
+
+
+async def free_when_idle():
+    global last_job
+    comfy = "http://%s:%d/api" % COMFY
+    while True:
+        await asyncio.sleep(10)
+        if not last_job:
+            continue
+        try:
+            queue = await asyncio.to_thread(ask, comfy + "/queue")
+            if queue["queue_running"] or queue["queue_pending"]:
+                last_job = time.time()
+            elif time.time() - last_job > IDLE:
+                last_job = 0.0
+                await asyncio.to_thread(ask, comfy + "/free", {"unload_models": True, "free_memory": True})
+                print("ComfyUI is idle: memory freed", flush=True)
+        except (OSError, ValueError, KeyError) as error:
+            print("ComfyUI:", error, flush=True)
+
+
+async def main():
+    server = await asyncio.start_server(serve, *LISTEN)
+    async with server:
+        await asyncio.gather(server.serve_forever(), free_when_idle())
+
+
+asyncio.run(main())
