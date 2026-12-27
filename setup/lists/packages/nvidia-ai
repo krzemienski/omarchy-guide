@@ -1,0 +1,4 @@
+# Local models on an NVIDIA card
+cuda
+ollama
+ollama-cuda

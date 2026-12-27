@@ -87,6 +87,10 @@ needs() { # LABEL NAME...: false, and says so, when a value is missing
   return 1
 }
 
+# The value a setting had before this setup changed it, kept once.
+remember_was() { mkdir -p "$state/was"; [[ -e $state/was/$1 ]] || printf '%s\n' "$2" >"$state/was/$1"; }
+the_was() { cat "$state/was/$1" 2>/dev/null; rm -f "$state/was/$1"; } # read once, when it is put back
+
 # --- packages ---------------------------------------------------------------------
 
 read_list() { sed -e 's/[[:space:]]*#.*//' -e '/^[[:space:]]*$/d' "$here/setup/lists/$1"; }
@@ -101,17 +105,21 @@ record=$state/files
 sum() { sha256sum <"$1" | cut -c1-64; }
 recorded() { [[ -f $record ]] && P=$1 awk -F'\t' '$2 == ENVIRON["P"] { print $1; exit }' "$record"; }
 forget() { [[ -f $record ]] || return 0; P=$1 awk -F'\t' '$2 != ENVIRON["P"]' "$record" >"$record.new" && mv "$record.new" "$record"; }
-source_of() { # NAME: the file as it should be, with private values filled in, written to a temporary file
-  local text name out=$results.src
+source_of() { # NAME: the file as it should be. @@NAME@@ is a private value; a line whose value is not set is left out.
+  local text name value out=$results.src
   if ! grep -q '@@[A-Z_]*@@' "$here/setup/files/$1" 2>/dev/null; then echo "$here/setup/files/$1"; return; fi
   text=$(<"$here/setup/files/$1")
-  while [[ $text =~ @@([A-Z_]+)@@ ]]; do name=${BASH_REMATCH[1]}; text=${text//"@@$name@@"/"$(private "$name")"}; done
+  while [[ $text =~ @@([A-Z_]+)@@ ]]; do
+    name=${BASH_REMATCH[1]} value=$(private "${BASH_REMATCH[1]}")
+    if [[ -n $value ]]; then text=${text//"@@$name@@"/"$value"}; else text=$(grep -vF "@@$name@@" <<<"$text"); fi
+  done
   (umask 077; printf '%s\n' "$text" >"$out"); echo "$out"
 }
 file_has() { [[ -f $HOME/$2 ]] && cmp -s "$(source_of "$1")" "$HOME/$2"; }
 file_there() { [[ -e $HOME/$2 ]]; }
-file_do() { # NAME DEST-IN-HOME [MODE]
-  local dest=$HOME/$2 src; src=$(source_of "$1")
+file_do() { file_from "$(source_of "$1")" "$2" "${3:-644}"; } # NAME DEST-IN-HOME [MODE]
+file_from() { # FILE DEST-IN-HOME MODE
+  local dest=$HOME/$2 src=$1
   mkdir -p "$(dirname "$dest")" "$state" || return 1
   if [[ -e $dest || -L $dest ]]; then
     local known; known=$(recorded "$dest")
@@ -123,7 +131,7 @@ file_do() { # NAME DEST-IN-HOME [MODE]
       note "you had changed $(tilde "$dest"); your version is in $(tilde "$state/kept/$stamp/$2")"
     fi
   fi
-  install -m "${3:-644}" -- "$src" "$dest.new-setup" && mv -f -- "$dest.new-setup" "$dest" || return 1
+  install -m "$3" -- "$src" "$dest.new-setup" && mv -f -- "$dest.new-setup" "$dest" || return 1
   forget "$dest"; printf '%s\t%s\n' "$(sum "$dest")" "$dest" >>"$record"
 }
 file_undo() {
@@ -170,6 +178,16 @@ setting_undo() {
   [[ -e $key ]] && setting_has "$@" || { note "changed since, or not from this setup: $(tilde "$file")"; return 0; }
   O=$(<"$key") L=$3 awk '$0 == ENVIRON["L"] && !done { done = 1; if (ENVIRON["O"] != "") print ENVIRON["O"]; next } { print }' "$file" >"$file.new-setup" &&
     cat "$file.new-setup" >"$file"; rm -f "$file.new-setup" "$key"
+}
+
+# --- git repositories --------------------------------------------------------------
+
+clone_has() { [[ $(git -C "$HOME/$2" config --get remote.origin.url 2>/dev/null) == "$1" ]]; } # URL DEST-IN-HOME
+clone_do() { [[ ! -e $HOME/$2 ]] && GIT_TERMINAL_PROMPT=0 git clone -q --depth 1 -- "$1" "$HOME/$2"; }
+clone_undo() {
+  clone_has "$@" || return 0
+  [[ -z $(git -C "$HOME/$2" status --porcelain) ]] || { note "you changed something in $2, left alone"; return 0; }
+  rm -rf -- "${HOME:?}/$2"
 }
 
 # --- services ---------------------------------------------------------------------

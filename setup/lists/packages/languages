@@ -1,0 +1,22 @@
+# Languages and build tools
+clang
+llvm
+lld
+grpc
+npm
+pnpm
+yarn
+bun
+deno
+python-pip
+python-pipx
+python-poetry
+go
+gopls
+rustup
+zig
+jdk17-openjdk
+jdk25-openjdk
+jdk-openjdk
+gradle
+ant

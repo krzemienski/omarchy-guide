@@ -1,0 +1,6 @@
+# Python for data and models
+jupyterlab
+python-ipykernel
+python-numpy
+python-onnx
+python-pytorch-cuda

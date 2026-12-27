@@ -1,0 +1,9 @@
+# Containers, Kubernetes, clouds. Docker itself comes with Omarchy.
+lazydocker
+cloudflared
+tailscale
+aws-cli-v2
+eksctl
+kubectl
+k9s
+valkey

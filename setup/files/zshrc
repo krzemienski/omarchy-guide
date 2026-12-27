@@ -1,0 +1,66 @@
+export OMNIROUTE_BASE_URL=@@OMNIROUTE_URL@@
+# OMP otherwise budgets for the model's trained window, not Ollama's loaded one.
+if [[ -z ${OLLAMA_HOST:-}${OLLAMA_BASE_URL:-} ]]; then
+  export OLLAMA_CONTEXT_LENGTH="${OLLAMA_CONTEXT_LENGTH:-65536}"
+fi
+[[ -v NODE_OPTIONS ]] || export NODE_OPTIONS=--max-old-space-size=32768
+export NODE_MAX_LISTENERS=2000
+export JAVA_HOME="${JAVA_HOME:-/usr/lib/jvm/java-17-openjdk}"
+
+typeset -U path PATH
+path=("$HOME/.local/bin" "$HOME/.cargo/bin" "$JAVA_HOME/bin" /opt/cuda/bin "${path[@]}")
+if [[ -x $HOME/Android/Sdk/cmdline-tools/latest/bin/sdkmanager ]]; then
+  export ANDROID_HOME="$HOME/Android/Sdk"
+  path+=("$ANDROID_HOME/cmdline-tools/latest/bin" "$ANDROID_HOME/platform-tools" "$ANDROID_HOME/emulator")
+fi
+
+export ZSH="$HOME/.oh-my-zsh"
+ZSH_THEME=''
+[[ -o monitor && -t 1 ]] && ZSH_THEME=powerlevel10k/powerlevel10k
+plugins=(git aws sudo docker docker-compose)
+source "$ZSH/oh-my-zsh.sh"
+[[ -n $ZSH_THEME ]] && source "$HOME/.p10k.zsh"
+
+eval "$(mise activate zsh)"
+# mise can prepend tool paths on startup and when entering a project.
+_omarchy_dispatch_first() {
+  local dispatch="$HOME/.local/state/omarchy/agent-accounts/bin"
+  if [[ $path[1] != "$dispatch" ]]; then
+    path=("$dispatch" "${path[@]}")
+  fi
+}
+add-zsh-hook chpwd _omarchy_dispatch_first
+add-zsh-hook precmd _omarchy_dispatch_first
+_omarchy_dispatch_first
+
+alias lzd=lazydocker
+alias gc='git clone'
+alias dc='docker compose'
+alias eks=eksctl
+alias kube=kubectl
+
+# Keep the interactive fallback out of PATH so scripts still use their own Python.
+python() {
+  local interpreter=$commands[python] dir=$PWD
+  if [[ -n $VIRTUAL_ENV ]]; then
+    interpreter="$VIRTUAL_ENV/bin/python"
+  elif [[ $interpreter == /usr/bin/python || $interpreter == /bin/python || $interpreter == */mise/shims/python ]]; then
+    if [[ -z $(mise current --quiet python) ]]; then
+      interpreter="$HOME/.local/share/venvs/dev312/bin/python"
+      while [[ $dir != / && $dir != $HOME ]]; do
+        if [[ -x $dir/.venv/bin/python || -f $dir/.python-version || -f $dir/pyproject.toml ]]; then
+          interpreter=$(uv python find --offline --no-python-downloads) || return
+          break
+        fi
+        dir=${dir:h}
+      done
+    fi
+  fi
+  "$interpreter" "$@"
+}
+python3() { python "$@"; }
+pip() { python -m pip "$@"; }
+pip3() { python -m pip "$@"; }
+
+source /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh
+source /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh

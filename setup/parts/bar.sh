@@ -1,4 +1,4 @@
-about="the bar: 12-hour clock with five cities, solid background, battery in percent, larger text"
+about="the bar: 12-hour clock with five cities, solid background, battery in percent"
 recommended=yes
 # WIDGET KEY JSON. Omarchy's own command makes the change, so a running bar follows at once.
 value() { local v; v=$(omarchy bar get "$1" "$2" 2>/dev/null) && [[ -n $v ]] || return 0; jq -cS . <<<"$v" 2>/dev/null || jq -cR . <<<"$v"; } # as JSON, empty when not set
@@ -23,5 +23,4 @@ steps() {
   step "12-hour clock" bar omarchy.clock format '"dddd h:mm AP"'
   step "clocks for New York, UTC, Dubai, Tokyo and Los Angeles" bar omarchy.elsewhen cities "$(<"$here/setup/files/omarchy/cities.json")"
   step "battery in percent" bar omarchy.power showPercentage true
-  step "text size 14" file omarchy/shell.toml .config/omarchy/shell.toml
 }

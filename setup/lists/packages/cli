@@ -1,0 +1,28 @@
+# Command line tools
+github-cli
+git-delta
+git-lfs
+git-cliff
+gitleaks
+act            # runs GitHub Actions locally
+ast-grep
+just
+graphviz
+shellcheck
+aria2
+wget
+pv
+pandoc-cli
+hugo
+zellij
+yazi
+htop
+bottom
+glances
+mosh
+websocat
+ttyd
+rclone
+age
+sops
+1password-cli
