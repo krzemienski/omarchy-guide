@@ -31,11 +31,10 @@ was_applied() { grep -qx "$1" "$state/parts" 2>/dev/null; }
 run_part() { # PART, in a shell of its own, so a mistake in one never stops the others
   part=$1
   printf '\n== %s\n' "$part"
+  # Recorded first, so that a run that is cut short can still be removed.
+  if [[ $mode == apply ]]; then mkdir -p "$state"; was_applied "$part" || echo "$part" >>"$state/parts"; fi
   ( source "$here/setup/parts/$part.sh"; steps )
-  case $mode in
-  apply) mkdir -p "$state"; was_applied "$part" || echo "$part" >>"$state/parts" ;;
-  remove) if [[ -f $state/parts ]]; then grep -vx "$part" "$state/parts" >"$state/parts.new"; mv "$state/parts.new" "$state/parts"; fi ;;
-  esac
+  if [[ $mode == remove && -f $state/parts ]]; then grep -vx "$part" "$state/parts" >"$state/parts.new"; mv "$state/parts.new" "$state/parts"; fi
 }
 
 summary() {
