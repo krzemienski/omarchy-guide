@@ -1,0 +1,2 @@
+FROM hf.co/OS-Software/gemma-4-12B-it-qat-q4_0-uncensored-heretic-v3-GGUF:Q4_0
+PARAMETER num_ctx 32768
