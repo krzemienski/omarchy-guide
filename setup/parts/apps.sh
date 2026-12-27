@@ -19,8 +19,14 @@ hyper_do() {
 hyper_undo() { [[ ! -f $HOME/.local/share/applications/hyper.desktop ]] || { marked "app hyper" || return 0; "$here/share/appimage/appimage-remove" hyper >/dev/null && unmark "app hyper"; }; }
 
 browser_get() { omarchy default browser 2>/dev/null; }
-# --install: a missing browser is installed right here, not in a window of its own.
-browser_set() { [[ -z $1 ]] || { { [[ $1 != chrome ]] || have google-chrome-stable || can_root; } && omarchy default browser --install "$1" >/dev/null; }; }
+browser_set() {
+  local command=$1; [[ -n $1 ]] || return 0
+  case $1 in chrome) command=google-chrome-stable ;; edge) command=microsoft-edge-stable ;; zen) command=zen-browser ;; esac
+  # Chrome is installed when it is missing; your earlier browser is not, when you have removed it since.
+  if [[ $1 == chrome ]]; then have "$command" || can_root || return 1
+  elif ! have "$command"; then note "$1 is not installed any more, so it cannot be the default"; return 1; fi
+  omarchy default browser --install "$1" >/dev/null # right here, not in a window of its own
+}
 
 steps() {
   step "Chrome is the default browser" value browser chrome browser
