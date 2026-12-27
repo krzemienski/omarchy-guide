@@ -1,0 +1,105 @@
+# ComfyUI as a user of its own, with four image models. It cannot read your home folder or use docker.
+# shellcheck shell=bash
+comfy_tag=v0.50.0 comfy_commit=908b255d84823bcd8449ce149bdd1ef3706a6490
+comfy_home=/srv/ai comfy_url=http://127.0.0.1:8188
+image_models=(zimage krea sdxl sdxl-lora flux)
+
+as_comfy() { root -u comfyui env HOME=$comfy_home/user UV_CACHE_DIR=$comfy_home/.cache/uv UV_PYTHON_INSTALL_DIR=$comfy_home/python "$@"; }
+comfy_up() { curl -sf -m 5 "$comfy_url/api/system_stats" >/dev/null; }
+comfy_locked() { [[ $(cat "$comfy_home/ComfyUI/.venv/ai-media.lock.sha256" 2>/dev/null) == "$(sha256sum <"$KIT/comfy/requirements.lock")" ]]; }
+
+setup_image() {
+  comfy_base && comfy_code && comfy_service || return 1
+  fetch_models "${image_models[@]}"
+}
+comfy_base() {
+  local dir
+  if id comfyui >/dev/null 2>&1; then ok "user comfyui"; else
+    root useradd --system --user-group --home-dir $comfy_home/user --no-create-home --shell /usr/bin/nologin comfyui || return 1
+    changed "user comfyui"
+  fi
+  if [[ -d $comfy_home ]]; then ok "$comfy_home"; else
+    root btrfs subvolume create "$comfy_home" >/dev/null || return 1
+    root mkdir -p $comfy_home/{ComfyUI,models,input,output,user,python,.cache}
+    root chown -R comfyui:comfyui "$comfy_home"
+    for dir in models input output; do # you and ComfyUI can both write here
+      root setfacl -R -m "u:$USER:rwX,u:comfyui:rwX,d:u:$USER:rwX,d:u:comfyui:rwX" "$comfy_home/$dir" || return 1
+    done
+    changed "$comfy_home"
+  fi
+  if [[ $(readlink "$HOME/ai") == "$comfy_home" ]]; then ok "$HOME/ai"
+  elif [[ -e $HOME/ai ]]; then skipped "$HOME/ai exists already; the files are in $comfy_home"
+  else ln -s "$comfy_home" "$HOME/ai"; changed "$HOME/ai"; fi
+}
+comfy_code() {
+  local repo=$comfy_home/ComfyUI
+  if [[ $(as_comfy git -C $repo rev-parse HEAD 2>/dev/null) == "$comfy_commit" ]]; then ok "ComfyUI $comfy_tag"; else
+    as_comfy git -C $repo init -q &&
+      as_comfy git -C $repo fetch -q --depth 1 https://github.com/Comfy-Org/ComfyUI.git "$comfy_commit" &&
+      as_comfy git -C $repo checkout -q --detach "$comfy_commit" || return 1
+    changed "ComfyUI $comfy_tag"
+  fi
+  if comfy_locked; then ok "Python packages"; else
+    root install -m 644 "$KIT/comfy/requirements.lock" "$comfy_home/requirements.lock"
+    as_comfy uv venv -q --clear --python 3.13 --managed-python "$repo/.venv" &&
+      as_comfy uv pip install -q --python "$repo/.venv/bin/python" --require-hashes \
+        --extra-index-url https://download.pytorch.org/whl/cu132 --index-strategy unsafe-best-match -r "$comfy_home/requirements.lock" || return 1
+    sha256sum <"$KIT/comfy/requirements.lock" | root tee "$repo/.venv/ai-media.lock.sha256" >/dev/null
+    changed "Python packages"
+  fi
+  as_comfy "$repo/.venv/bin/python" -c "import torch
+a = torch.rand(2048, 2048, device='cuda:0'); assert torch.isfinite(a @ a).all()
+print('  ok       torch', torch.__version__, 'on', torch.cuda.get_device_name(0))" || { fail "torch cannot use the GPU"; return 1; }
+}
+comfy_service() {
+  local restart=false
+  root_file "$KIT/comfy/extra_model_paths.yaml" "$comfy_home/extra_model_paths.yaml" && restart=true
+  root_file "$KIT/files/comfyui.service" /etc/systemd/system/comfyui.service && restart=true
+  if $restart || ! systemctl is-active -q comfyui; then
+    root systemctl daemon-reload
+    root systemctl enable -q comfyui && root systemctl restart comfyui || return 1
+  fi
+  for _ in {1..60}; do comfy_up && return; sleep 2; done
+  fail "ComfyUI does not answer: journalctl -u comfyui"
+  return 1
+}
+fetch_models() { # one that needs a login does not stop the others
+  local model bad=0
+  for model in "$@"; do
+    if bash "$KIT/lib/fetch.sh" --check "$model" "$comfy_home/models" >/dev/null 2>&1; then ok "model $model"
+    elif bash "$KIT/lib/fetch.sh" "$model" "$comfy_home/models"; then changed "model $model"
+    else fail "model $model"; bad=1; fi
+  done
+  return $bad
+}
+check_models() { local model; for model in "$@"; do check "model $model" bash "$KIT/lib/fetch.sh" --check "$model" "$comfy_home/models"; done; }
+made() { # LABEL WORKFLOW [ARGS...]: run it and look at what came out
+  local file label=$1; shift
+  if file=$("$KIT/bin/comfy-run" --quiet "$@") && [[ -s $file ]]; then ok "$label: $file"; else fail "$label"; fi
+}
+
+verify_image() {
+  check "ComfyUI answers" comfy_up
+  check "it sees the GPU" bash -c "curl -s $comfy_url/api/system_stats | jq -e '.devices[0].type == \"cuda\"'"
+  check "only this machine can reach it" bash -c "! ss -Hltn 'sport = :8188' | awk '{ print \$4 }' | grep -vqE '^(127\.0\.0\.1|172\.30\.77\.1):'"
+  check "its user is not in the docker group" bash -c "! id -nG comfyui | grep -qw docker"
+  check "its service cannot see your home folder" bash -c "systemctl show comfyui -p ProtectHome | grep -qx ProtectHome=yes"
+  check_models "${image_models[@]}"
+  $generate || return 0
+  made "fast image" zimage
+  made "best image" krea
+  made "Stable Diffusion" sdxl
+  made "Stable Diffusion with a style" sdxl-lora
+  made "edited image" flux-edit
+}
+remove_image() {
+  root systemctl disable -q --now comfyui
+  restore_root_file /etc/systemd/system/comfyui.service
+  root systemctl daemon-reload
+  root rm -rf "$comfy_home/ComfyUI" "$comfy_home/python" "$comfy_home/.cache"
+  if confirm "Delete all image and video models, and everything you made, in $comfy_home?"; then
+    root btrfs subvolume delete "$comfy_home" >/dev/null && root userdel comfyui
+    [[ $(readlink "$HOME/ai") != "$comfy_home" ]] || rm "$HOME/ai"
+  else skipped "the models and what you made stay in $comfy_home"; fi
+  changed "ComfyUI removed"
+}

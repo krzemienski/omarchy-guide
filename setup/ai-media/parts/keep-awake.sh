@@ -24,6 +24,11 @@ setup_keep_awake() {
     omarchy toggle idle stay-awake >/dev/null && touch "$STATE_DIR/keep-awake-started" || return 1
     changed "turned on, this once"
   fi
+  # A running shell does not see files added to a folder it knows; it does after a restart.
+  stay_awake || return 0
+  for _ in {1..8}; do sleep_blocked && return; sleep 1; done
+  if [[ $(omarchy-shell lock isLocked 2>/dev/null) == false ]]; then omarchy restart shell; sleep 5; fi
+  sleep_blocked || skipped "the block on sleep starts after: omarchy restart shell"
 }
 verify_keep_awake() {
   check "plugin" diff -rq "$KIT/plugin/$plugin" "$plugin_dir"

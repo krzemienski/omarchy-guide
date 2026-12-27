@@ -22,7 +22,9 @@ install_ollama() {
   mkdir -p "$work"
   want=$(curl -fsSL "$base/sha256sum.txt" | awk -v f="$file" '{ sub("^\\./", "", $2) } $2 == f { print $1 }')
   [[ ${#want} == 64 ]] || { fail "no hash for $file in the release"; return 1; }
-  curl -fSL -C - --retry 5 --no-progress-meter -o "$work/$file" "$base/$file" || return 1
+  if [[ $(sha256sum 2>/dev/null <"$work/$file" | cut -c1-64) != "$want" ]]; then
+    curl -fSL -C - --retry 5 --no-progress-meter -o "$work/$file" "$base/$file" || return 1
+  fi
   if [[ $(sha256sum <"$work/$file" | cut -c1-64) != "$want" ]]; then
     mv "$work/$file" "$work/$file.bad"
     fail "the Ollama download does not match its hash"

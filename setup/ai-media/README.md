@@ -1,0 +1,78 @@
+# Local AI on an Omarchy laptop
+
+Chat, image and video models that run on the laptop's own NVIDIA card, reachable from elsewhere over
+SSH. Made for a card with 16 GB of memory and a machine with 64 GB of RAM. The downloads take about
+200 GB.
+
+## Set up
+
+```bash
+./setup.sh all              # or one part: ./setup.sh ollama
+./verify.sh all             # look, change nothing
+./verify.sh all --generate  # also make a reply, images and clips
+./uninstall.sh image        # take a part out; asks before deleting models or chats
+```
+
+| Part | What it does | Needs from you |
+|---|---|---|
+| `baseline` | Proves that the disk and the graphics driver do not damage data | |
+| `ssh` | Keys only, one user, no blocking by address | A login from another machine within 5 minutes, or it undoes itself |
+| `keep-awake` | A bar button: screen on, no sleep | |
+| `ollama` | A newer Ollama and four uncensored models | |
+| `webui` | Open WebUI, a private chat page | A name and password for the first account |
+| `lmstudio` | LM Studio, started when you want it | One visit to its settings |
+| `image`, `video` | ComfyUI and its models | A Hugging Face login for two of them |
+| `access` | Short commands and launchers | |
+
+FLUX 3 Klein (image editing) and LTX-2.5 (video) ask you to accept a licence. Open
+[FLUX 3 Klein](https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy) and
+[LTX-2.5](https://huggingface.co/Lightricks/LTX-2.5), accept, then run `hf auth login`.
+
+## Use
+
+| | On the laptop | From the Mac, with `ssh thinkpad-ai` open |
+|---|---|---|
+| Chat | http://localhost:8080 | http://localhost:18080 |
+| Images and video | http://localhost:8188 | http://localhost:18188 |
+| Ollama | http://localhost:11434 | http://localhost:21434 |
+| LM Studio | http://localhost:1234/v1 | http://localhost:11235/v1 |
+
+The Mac's entries are in [files/mac-ssh-config.example](files/mac-ssh-config.example). None of these
+pages is open to the network, and all but the chat page have no login of their own, so keep it so.
+
+```bash
+ai-gpu status               # who holds the graphics card
+ai-gpu image                # make room for images; also: chat, video, free
+comfy-run --list            # the saved workflows and their options
+comfy-run zimage --prompt "a red fox in snow"
+comfy-run ltx25-t2v --watch # logs heat and memory, and stops the job at 90 °C
+```
+
+Models: `nick-daily` (general, reads images), `nick-fast`, `nick-coder`, `nick-large` (slow).
+
+**Keep awake.** Left click turns it on or off; right click also keeps the laptop awake with the lid
+closed. Over SSH: `omarchy toggle idle stay-awake`, `allow-idle` or `status`. While it is on, the
+screen never locks by itself: lock it by hand in public.
+
+## Control from elsewhere
+
+- **Root.** `ssh -t thinkpad sudo ...` asks for the password. For a stretch without it, run
+  `omarchy sudo passwordless 480` (minutes); `--active` tells whether it is on, `--disable` ends it.
+- **Desktop commands** need the session's name first:
+  `export HYPRLAND_INSTANCE_SIGNATURE=$(ls /run/user/$UID/hypr | head -n 1)`.
+- **Never restart the laptop from far away.** Its disk is encrypted: it waits for the passphrase at
+  the keyboard, with the tunnel down.
+- **Do not install fail2ban.** Through the tunnel every login, yours and a scanner's, comes from the
+  same address, so a ban locks you out.
+
+## Updates
+
+- **Open WebUI**: look for a new version every month, as security fixes are frequent. Change the
+  version and digest in `webui/compose.yaml`, then `./setup.sh webui`; it keeps a copy of the chats.
+- **ComfyUI**: the version is in `parts/image.sh`, the packages in `comfy/requirements.lock`;
+  `comfy/lock-settings.toml` says how to renew it.
+- **Ollama**: when Omarchy packages 0.40.25 or newer, `./setup.sh ollama` goes back to that by itself.
+- After a new graphics driver or kernel, `./setup.sh baseline` tests the disk again.
+
+Add no custom nodes to ComfyUI without reading them, and no `.ckpt` or `.pt` model files: both can
+run code.

@@ -1,0 +1,111 @@
+#!/usr/bin/python3 -I
+"""Run a saved ComfyUI workflow and say where the result is.
+
+  comfy-run zimage --prompt "a red fox in snow" --seed 7
+  comfy-run flux-edit --image photo.png --prompt "make the car blue"
+  comfy-run ltx25-t2v --watch            also log heat and memory, and stop before harm
+  comfy-run --list
+"""
+import argparse, json, os, pathlib, random, shutil, subprocess, sys, time, urllib.error, urllib.request
+
+URL = "http://127.0.0.1:8188/api"
+HERE = pathlib.Path(__file__).resolve().parent
+FLOWS = HERE.parent / "comfy" / "workflows"
+OUTPUT, INPUT = pathlib.Path("/srv/ai/output"), pathlib.Path("/srv/ai/input")
+
+
+def call(path, body=None):
+    data = None if body is None else json.dumps(body).encode()
+    request = urllib.request.Request(URL + path, data, {"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(request, timeout=30) as answer:
+            text = answer.read()
+    except urllib.error.HTTPError as error:
+        sys.exit(f"ComfyUI refused: {error.read().decode(errors='replace')[:1500]}")
+    except OSError as error:
+        sys.exit(f"ComfyUI does not answer ({error}): systemctl status comfyui")
+    return json.loads(text) if text else {}
+
+
+def main():
+    # Which node takes which option, per workflow: {"zimage": {"prompt": [["6", "text"]], ...}}
+    inputs = json.loads((FLOWS / "inputs.json").read_text())
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("workflow", nargs="?", choices=sorted(inputs))
+    parser.add_argument("--list", action="store_true")
+    parser.add_argument("--prompt")
+    parser.add_argument("--seed", type=int, help="the same seed gives the same result; default: random")
+    parser.add_argument("--width", type=int)
+    parser.add_argument("--height", type=int)
+    parser.add_argument("--frames", type=int)
+    parser.add_argument("--image", type=pathlib.Path)
+    parser.add_argument("--watch", action="store_true", help="run gpu-watch beside it")
+    parser.add_argument("--timeout", type=int, default=3600, help="seconds")
+    parser.add_argument("--quiet", action="store_true", help="print only the file")
+    args = parser.parse_args()
+    if args.list or not args.workflow:
+        for name, known in inputs.items():
+            print(f"{name:12} {', '.join(known)}")
+        return
+
+    flow = json.loads((FLOWS / f"{args.workflow}.api.json").read_text())
+    known = inputs[args.workflow]
+    values = {name: getattr(args, name) for name in ("prompt", "seed", "width", "height", "frames")}
+    if values["seed"] is None:
+        values["seed"] = random.randrange(2**32)
+    if args.image:
+        name = f"{int(time.time())}-{args.image.name}"
+        shutil.copyfile(args.image, INPUT / name)
+        values["image"] = name
+    for name, value in values.items():
+        if value is None:
+            continue
+        if name not in known:
+            if name == "seed":
+                continue
+            sys.exit(f"{args.workflow} has no --{name}")
+        for node, field in known[name]:
+            flow[node]["inputs"][field] = value
+
+    watcher = None
+    if args.watch:
+        watcher = subprocess.Popen([str(HERE / "gpu-watch")], stdout=sys.stderr if not args.quiet else subprocess.DEVNULL)
+    started = time.time()
+    try:
+        prompt_id = call("/prompt", {"prompt": flow})["prompt_id"]
+        while True:
+            entry = call(f"/history/{prompt_id}").get(prompt_id)
+            if entry and entry.get("status", {}).get("completed") is not None:
+                break
+            if time.time() - started > args.timeout:
+                call("/interrupt", {"prompt_id": prompt_id})
+                sys.exit(f"stopped after {args.timeout} s")
+            time.sleep(0.5)
+    except KeyboardInterrupt:
+        call("/interrupt", {})
+        sys.exit("stopped")
+    finally:
+        if watcher:
+            watcher.terminate()
+            watcher.wait()
+
+    status = entry["status"]
+    if status.get("status_str") != "success":
+        for kind, detail in status.get("messages", []):
+            if kind in ("execution_error", "execution_interrupted"):
+                print(kind, detail.get("node_type", ""), detail.get("exception_message", ""), file=sys.stderr)
+        sys.exit("ComfyUI did not finish the job")
+    files = [
+        OUTPUT / item["subfolder"] / item["filename"]
+        for node in entry["outputs"].values() for group in node.values() if isinstance(group, list)
+        for item in group if isinstance(item, dict) and item.get("type") == "output"
+    ]
+    if not files:
+        sys.exit("ComfyUI finished but saved nothing; the same job may have run before with the same seed")
+    if not args.quiet:
+        print(f"{time.time() - started:.1f} s, seed {values['seed']}", file=sys.stderr)
+    print("\n".join(map(str, files)))
+
+
+if __name__ == "__main__":
+    main()
