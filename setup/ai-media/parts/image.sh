@@ -11,6 +11,17 @@ comfy_locked() { [[ $(cat "$comfy_home/ComfyUI/.venv/ai-media.lock.sha256" 2>/de
 setup_image() {
   comfy_base && comfy_code && comfy_service || return 1
   fetch_models "${image_models[@]}"
+  local fetched=$?
+  connect_webui
+  return $fetched
+}
+connect_webui() { # the image button in the chat page; your own settings there are left alone
+  [[ -n $(docker ps -q -f name='^open-webui$') ]] || { skipped "the chat page's image button: set up webui, then this part again"; return 0; }
+  local flows=$KIT/comfy/workflows said
+  said=$(jq -n --slurpfile i "$flows/inputs.json" --slurpfile m "$flows/zimage.api.json" --slurpfile e "$flows/flux-edit.api.json" \
+    '{make: {workflow: $m[0], inputs: $i[0].zimage}, edit: {workflow: $e[0], inputs: $i[0]["flux-edit"]}}' |
+    docker exec -i -w /app/backend open-webui python3 -c "$(<"$KIT/webui/connect-images.py")" 2>/dev/null | tail -n 1)
+  case $said in changed) changed "the chat page's image button" ;; same) ok "the chat page's image button" ;; *) fail "the chat page's image button" ;; esac
 }
 comfy_base() {
   local dir
