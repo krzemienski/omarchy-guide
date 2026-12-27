@@ -1,0 +1,35 @@
+#!/bin/bash
+set -euo pipefail
+
+# Keep the normal Omarchy dispatcher, but never inherit a gateway or account.
+unset "${!ANTHROPIC_@}" "${!CLAUDE_@}" "${!OMNIROUTE_@}" OMARCHY_AGENT_CLAUDE_HOME
+export CLAUDE_CONFIG_DIR="$HOME/.local/state/claude-ollama"
+export ANTHROPIC_BASE_URL=http://127.0.0.1:11434
+export ANTHROPIC_AUTH_TOKEN=ollama
+export ANTHROPIC_MODEL=gemma4:12b-it-q4_K_M
+export ANTHROPIC_DEFAULT_OPUS_MODEL="$ANTHROPIC_MODEL"
+export ANTHROPIC_DEFAULT_SONNET_MODEL="$ANTHROPIC_MODEL"
+export ANTHROPIC_DEFAULT_HAIKU_MODEL="$ANTHROPIC_MODEL"
+export ANTHROPIC_DEFAULT_FABLE_MODEL="$ANTHROPIC_MODEL"
+export CLAUDE_CODE_SUBAGENT_MODEL="$ANTHROPIC_MODEL"
+export NO_PROXY="127.0.0.1,localhost${NO_PROXY:+,$NO_PROXY}"
+export no_proxy="127.0.0.1,localhost${no_proxy:+,$no_proxy}"
+
+for arg in "$@"; do
+  case "$arg" in
+    --) break ;;
+    --settings|--settings=*|--setting-sources|--setting-sources=*)
+      echo 'claude-local: settings overrides would bypass the isolated Ollama profile.' >&2
+      exit 2 ;;
+  esac
+done
+
+if ! curl -qfsS --max-time 3 "$ANTHROPIC_BASE_URL/api/version" >/dev/null; then
+  echo "claude-local: cannot reach Ollama at $ANTHROPIC_BASE_URL. Check ollama.service." >&2
+  exit 1
+fi
+
+# Claude accepts windows >=100k; trigger at 48% to stay below Ollama's 64k.
+unset DISABLE_AUTO_COMPACT
+export CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=48
+exec claude --setting-sources user --model "$ANTHROPIC_MODEL" --autocompact 100k "$@"

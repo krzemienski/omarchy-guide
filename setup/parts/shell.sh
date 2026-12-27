@@ -19,13 +19,15 @@ steps() {
   step "~/.zshrc" file zshrc .zshrc
   step "~/.p10k.zsh, the prompt" file p10k.zsh .p10k.zsh
   # Ghostty starts zsh; your login shell stays bash, which Omarchy's own scripts expect.
-  step "Ghostty starts zsh" setting .config/ghostty/config '^command *=' 'command = direct:/usr/bin/zsh -i'
+  # Not before zsh is there, or no terminal window would open.
+  if have zsh || [[ $mode == remove ]]; then step "Ghostty starts zsh" setting .config/ghostty/config '^command *=' 'command = direct:/usr/bin/zsh -i'
+  else line missing "Ghostty starts zsh"; fi
   step "Ghostty uses Hack Nerd Font" setting .config/ghostty/config '^font-family *=' 'font-family = "Hack Nerd Font Mono"'
   step "Ghostty with narrow margins, sides" setting .config/ghostty/config '^window-padding-x *=' 'window-padding-x = 2'
   step "Ghostty with narrow margins, top and bottom" setting .config/ghostty/config '^window-padding-y *=' 'window-padding-y = 2'
   step "Ghostty is the default terminal" terminal
   step "text size 14 in the shell, apps and terminals" textsize 14
-  step "tmux: zsh" setting .config/tmux/tmux.conf '^set -g default-shell ' 'set -g default-shell /usr/bin/zsh'
+  if have zsh || [[ $mode == remove ]]; then step "tmux: zsh" setting .config/tmux/tmux.conf '^set -g default-shell ' 'set -g default-shell /usr/bin/zsh'; fi
   step "tmux: Ctrl+A as second prefix" setting .config/tmux/tmux.conf '^set -g prefix2 ' 'set -g prefix2 C-a'
   step "git: large files" gitconf filter.lfs.process "git-lfs filter-process"
   if needs "git: your name and address" GIT_NAME GIT_EMAIL; then

@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+case ${1:-} in
+  models) args=() ;;
+  rerank|videos/generations|chat/completions|responses|embeddings|images/generations|audio/speech)
+    args=(--json @-) ;;
+  *)
+    echo 'Usage: omniroute models | omniroute <v1-endpoint> < request.json' >&2
+    echo 'Endpoints: rerank, videos/generations, chat/completions, responses, embeddings, images/generations, audio/speech' >&2
+    exit 2 ;;
+esac
+
+key=$(secret-tool lookup service omniroute host @@OMNIROUTE_HOST@@) || {
+  echo 'OmniRoute API key unavailable. Unlock your desktop keyring.' >&2
+  exit 1
+}
+curl -q --silent --show-error --fail-with-body --no-buffer --connect-timeout 10 \
+  --header @<(printf 'Authorization: Bearer %s\n' "$key") \
+  "${args[@]}" "@@OMNIROUTE_URL@@/v1/$1"

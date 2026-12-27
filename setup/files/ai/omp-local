@@ -1,0 +1,15 @@
+#!/usr/bin/bash
+set -eu
+unset OLLAMA_API_KEY OLLAMA_HOST
+export OLLAMA_BASE_URL=http://127.0.0.1:11434
+export OLLAMA_CONTEXT_LENGTH=65536
+export NO_PROXY="127.0.0.1,localhost${NO_PROXY:+,$NO_PROXY}"
+export no_proxy="127.0.0.1,localhost${no_proxy:+,$no_proxy}"
+
+if ! curl -qfsS --max-time 3 "$OLLAMA_BASE_URL/api/version" >/dev/null; then
+  echo 'omp-local: cannot reach local Ollama. Check ollama.service.' >&2
+  exit 1
+fi
+
+# Print mode otherwise waits for a second generation on the same GPU.
+exec omp --preset local --offline --config <(printf 'advisor: {enabled: false}\n') "$@"

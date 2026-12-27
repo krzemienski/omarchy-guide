@@ -7,13 +7,13 @@ cd "$(dirname "$(readlink -f "$0")")/.." || exit 2
 bad=0
 files() { git ls-files -z --cached --others --exclude-standard; }
 look() { # WHAT PATTERN [GREP-OPTION]
-  local hits; hits=$(files | xargs -0 grep -InE "${3:--e}" "$2" 2>/dev/null | grep -v '^tools/check-private.sh:' | cut -d: -f1,2 | head -20)
+  local hits; hits=$(files | xargs -0 grep -InE "${3:--e}" "$2" 2>/dev/null | grep -v '^tools/check-private.sh:' | grep -vE "${4:-^$}" | cut -d: -f1,2 | head -20)
   [[ -z $hits ]] || { printf '%s:\n%s\n' "$1" "$hits"; bad=1; }
 }
 look "a home folder" "/home/$USER\b|/home/[a-z]+/omarchy-guide|/Users/[a-z]+/"
 look "a private key" "BEGIN [A-Z ]*PRIVATE KEY"
 look "an e-mail address" "[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.(com|net|org|dev|io|ski|local)\b"
-look "a public IP address" "\b(1[0-9]{0,2}|2[0-4][0-9]|25[0-5]|[1-9][0-9]?)\.([0-9]{1,3}\.){2}[0-9]{1,3}\b.*(ssh|host|relay)|(ssh|host|relay)[^#]*\b([1-9][0-9]{1,2}\.){1}([0-9]{1,3}\.){2}[0-9]{1,3}\b"
+look "a public IP address" "\b(1[0-9]{0,2}|2[0-4][0-9]|25[0-5]|[1-9][0-9]?)\.([0-9]{1,3}\.){2}[0-9]{1,3}\b.*(ssh|host|relay)|(ssh|host|relay)[^#]*\b([1-9][0-9]{1,2}\.){1}([0-9]{1,3}\.){2}[0-9]{1,3}\b" -e '127\.0\.0\.1'
 look "the owner's planning folders" "\.planning/|e2e-evidence|vmlab"
 conf=${XDG_CONFIG_HOME:-$HOME/.config}/omarchy-setup/private.conf
 if [[ -r $conf ]]; then
