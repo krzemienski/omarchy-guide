@@ -35,7 +35,11 @@ up_to_date() {
   local n; n=$(behind) || return 0
   if [[ ! -e $results.updated ]]; then
     note "Omarchy has $n newer packages. It is updated first, so that everything fits together."
+    note "It has a terminal of its own, so your password is asked for twice, and then not again for a while."
+    sudo true || return 1
+    (while sleep 50 && kill -0 $$ 2>/dev/null; do sudo -n true 2>/dev/null || exit; done) & local awake=$!
     omarchy update -y; echo $? >"$results.updated"
+    kill $awake 2>/dev/null; wait $awake 2>/dev/null
   fi
   [[ $(cat "$results.updated") == 0 ]] || { note "Omarchy's own update did not end well: run \`omarchy update\`, then this again"; return 1; }
 }
