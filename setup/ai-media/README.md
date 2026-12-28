@@ -22,6 +22,7 @@ SSH. Made for a card with 16 GB of memory and a machine with 64 GB of RAM. The d
 | `webui` | Open WebUI, a private chat page | A name and password for the first account |
 | `lmstudio` | LM Studio, started when you want it | One visit to its settings |
 | `image`, `video` | ComfyUI and its models | A Hugging Face login for two of them |
+| `sdwebui` | Stable Diffusion WebUI (Forge Neo), on the same models | |
 | `access` | Short commands and launchers | |
 
 FLUX 3 Klein (image editing) and LTX-2.5 (video) ask you to accept a licence. Open
@@ -34,6 +35,7 @@ FLUX 3 Klein (image editing) and LTX-2.5 (video) ask you to accept a licence. Op
 |---|---|---|
 | Chat | http://localhost:8080 | http://localhost:18080 |
 | Images and video | http://localhost:8188 | http://localhost:18188 |
+| Stable Diffusion WebUI | http://localhost:7860 | http://localhost:17860 |
 | Ollama | http://localhost:11434 | http://localhost:21434 |
 | LM Studio | http://localhost:1234/v1 | http://localhost:11235/v1 |
 
@@ -90,3 +92,9 @@ freeze within 25 seconds. The cause is not proven. Run `ai-gpu free` first.
 
 Add no custom nodes to ComfyUI without reading them, and no `.ckpt` or `.pt` model files: both can
 run code.
+
+**Stable Diffusion WebUI.** Forge Neo, the maintained successor of AUTOMATIC1111's page, with txt2img,
+img2img and inpainting. It reads the same model folders as ComfyUI. It is not running until you open
+http://localhost:7860; the first visit takes about a minute, and 30 minutes after the last use it stops
+and gives its graphics memory back. Pick a checkpoint and its UI preset (`xl` for SDXL) at the top.
+Its pictures go to `/srv/ai/output/forge`.

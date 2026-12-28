@@ -1,0 +1,9 @@
+# Opening http://localhost:7860 starts the Stable Diffusion WebUI.
+[Unit]
+Description=Stable Diffusion WebUI, started when its page is opened
+
+[Socket]
+ListenStream=127.0.0.1:7860
+
+[Install]
+WantedBy=sockets.target

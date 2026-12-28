@@ -2,7 +2,7 @@
 # Local AI on this laptop: chat, images and video, remote control and a keep-awake button.
 #   setup.sh PART...    set up these parts, in this order
 #   setup.sh all        every part
-# Parts: baseline ssh keep-awake ollama webui lmstudio image video access
+# Parts: baseline ssh keep-awake ollama webui lmstudio image video sdwebui access
 # Safe to run again: what is already right is left alone. It asks for your password when it needs it.
 set -uo pipefail
 source "$(dirname "$(readlink -f "$0")")/lib/common.sh"

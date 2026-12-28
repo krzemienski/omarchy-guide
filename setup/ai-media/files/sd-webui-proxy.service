@@ -1,0 +1,16 @@
+[Unit]
+Description=Stable Diffusion WebUI, started when its page is opened
+Requires=sd-webui.service
+After=sd-webui.service
+
+[Service]
+# The page takes about a minute to load: the first visit waits for it instead of failing.
+ExecStartPre=/usr/bin/bash -c 'for i in $$(seq 300); do (exec 3<>/dev/tcp/127.0.0.1/7861) 2>/dev/null && exit 0; sleep 1; done; exit 1'
+# Idle for 30 minutes: the proxy exits, and the WebUI stops with it and gives its GPU memory back.
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd --exit-idle-time=30min 127.0.0.1:7861
+TimeoutStartSec=330
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes

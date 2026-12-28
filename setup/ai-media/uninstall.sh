@@ -4,7 +4,7 @@
 set -uo pipefail
 source "$(dirname "$(readlink -f "$0")")/lib/common.sh"
 (($#)) || { usage "$0"; exit 2; }
-if [[ $* == all ]]; then set -- access video image lmstudio webui ollama keep-awake ssh; fi
+if [[ $* == all ]]; then set -- access sdwebui video image lmstudio webui ollama keep-awake ssh; fi
 for part in "$@"; do [[ -f $KIT/parts/$part.sh ]] || die "unknown part: $part"; done
 for part in "$@"; do
   say "== $part"

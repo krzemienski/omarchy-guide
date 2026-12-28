@@ -9,6 +9,8 @@ StopWhenUnneeded=yes
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=-/usr/bin/systemctl stop comfyui.service ollama.service
+# The Stable Diffusion WebUI starts again when its page is next used.
+ExecStart=-/usr/bin/systemctl stop sd-webui-proxy.service sd-webui.service
 ExecStop=/usr/bin/systemctl --no-block start ollama.service comfyui.service
 TimeoutStartSec=30
 

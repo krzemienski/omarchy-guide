@@ -1,8 +1,10 @@
 # Short commands and launchers.
 # shellcheck shell=bash
 tools=(ai-gpu comfy-run gpu-watch)
-# Name|address|icon path. Open WebUI answers /favicon.ico with a web page, so each icon is named.
-apps=("AI Chat|http://localhost:8080|/static/favicon.png" "ComfyUI|http://localhost:8188|/assets/favicon.ico")
+# Name|address|icon path, or a few letters for a made icon. Open WebUI answers /favicon.ico with a web
+# page, so each icon is named; the Stable Diffusion WebUI has none and is not running until it is opened.
+apps=("AI Chat|http://localhost:8080|/static/favicon.png" "ComfyUI|http://localhost:8188|/assets/favicon.ico"
+  "Stable Diffusion|http://localhost:7860|SD")
 
 own_address() { ip -4 route get 1.1.1.1 | awk '{ for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1) }'; }
 reachable() { timeout 2 bash -c "exec 3<>/dev/tcp/$1/$2"; } # ADDRESS PORT
@@ -34,7 +36,10 @@ setup_access() {
     IFS='|' read -r name url icon <<<"$app"
     if [[ -n $(launcher "$url") ]]; then ok "launcher $name"; continue; fi
     png=$(mktemp --suffix=.png) || return 1
-    if ! icon_png "$url$icon" "$png"; then
+    if [[ $icon != /* ]]; then
+      magick -size 256x256 xc:'#121212' -fill '#e8590c' -font "$(fc-match -f '%{file}' sans:bold)" -pointsize 120 -gravity center \
+        -annotate 0 "$icon" "png:$png" || { rm -f "$png"; return 1; }
+    elif ! icon_png "$url$icon" "$png"; then
       rm -f "$png"
       fail "launcher $name: no icon at $url$icon; is the service running?"
       continue

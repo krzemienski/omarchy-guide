@@ -63,7 +63,7 @@ confirm() { # QUESTION: only a typed yes counts; without a terminal the answer i
 }
 
 # shellcheck disable=SC2034  # used by the scripts that load this
-all_parts=(baseline ssh keep-awake ollama webui lmstudio image video access)
+all_parts=(baseline ssh keep-awake ollama webui lmstudio image video sdwebui access)
 usage() { awk 'NR > 1 { if (!/^#/) exit; sub(/^# ?/, ""); print }' "$1"; }
 
 # check LABEL COMMAND...: the command decides
