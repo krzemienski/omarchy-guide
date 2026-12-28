@@ -118,6 +118,9 @@ echo me >"$HOME/who"; git clone -q "$ORIGIN" "$HOME/outer"; mkdir "$HOME/outer/c
 run --yes three; run --yes --remove three; is "a clone that was there before stays, and so does the value" "$(cat "$HOME/outer/custom/mine" "$HOME/who" | xargs) $([[ -e $HOME/outer/custom/inner ]] && echo there)" "x me "
 mv "$HOME/outer" "$T/gone"; run --yes three; echo x >"$HOME/outer/custom/mine"; run --yes --remove three
 is "a clone of ours with files of yours in it stays" "$(cat "$HOME/outer/custom/mine")" x
+mv "$HOME/outer" "$T/gone2"; rm -rf "$HOME/.local/state/omarchy-setup"; run --yes three; echo '*.zwc' >>"$HOME/outer/.git/info/exclude"; mkdir -p "$HOME/outer/lib"; touch "$HOME/outer/theme.zwc" "$HOME/outer/lib/a.zwc"
+run --yes --remove three; is "but what zsh compiled in it does not keep it" "$code $([[ -e $HOME/outer ]] && echo there)" "0 "
+rm -rf "$HOME/outer"; mv "$T/gone2" "$HOME/outer"
 rm "$HOME/outer/custom/mine"; git -C "$HOME/outer" -c user.name=t -c user.email=t@localhost commit -q --allow-empty -m mine
 rm -rf "$HOME/.local/state/omarchy-setup"; mkdir -p "$HOME/.local/state/omarchy-setup"; echo "clone outer" >"$HOME/.local/state/omarchy-setup/made"
 run --yes --remove three; is "a clone with a commit of yours stays" "$(git -C "$HOME/outer" log --oneline | grep -c .)" 2

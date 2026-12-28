@@ -276,8 +276,9 @@ clone_do() {
 clone_undo() { # only a clone of ours without anything of yours in it, also not in what git ignores
   clone_there "$@" || return 0
   marked "clone $2" || return 0
-  local extra; extra=$(git -C "$HOME/$2" status --porcelain --ignored) || return 1
-  extra=$(grep -vE '^!! (cache|log)/' <<<"$extra"; git -C "$HOME/$2" log HEAD --branches --tags --not --remotes --oneline; git -C "$HOME/$2" stash list)
+  local extra; extra=$(git -C "$HOME/$2" status --porcelain --ignored --untracked-files=all) || return 1
+  extra=$(grep -vE '^!! ((cache|log)/|.*\.zwc$)' <<<"$extra"; # zsh compiles what it loads into .zwc files beside it
+    git -C "$HOME/$2" log HEAD --branches --tags --not --remotes --oneline; git -C "$HOME/$2" stash list)
   [[ -z $extra ]] || { leave "you have files or commits of your own in $(tilde "$HOME/$2")"; return 0; }
   rm -rf -- "${HOME:?}/${2:?}" && unmark "clone $2"
 }
