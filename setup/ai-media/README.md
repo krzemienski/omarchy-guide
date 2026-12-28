@@ -2,7 +2,7 @@
 
 Chat, image and video models that run on the laptop's own NVIDIA card, reachable from elsewhere over
 SSH. Made for a card with 16 GB of memory and a machine with 64 GB of RAM. The downloads take about
-200 GB.
+235 GB.
 
 ## Set up
 
@@ -45,6 +45,7 @@ ai-gpu status               # who holds the graphics card
 ai-gpu image                # make room for images; also: chat, video, free
 comfy-run --list            # the saved workflows and their options
 comfy-run zimage --prompt "a red fox in snow"
+comfy-run krea --uncensored --prompt "..."   # the version without content limits; also for the LTX clips
 comfy-run video-fast --watch --prompt "..."  # 5 seconds; logs heat and memory, stops the job at 90 °C
 comfy-run video-quality --image photo.png    # larger and slower; the clip starts from the image
 ```

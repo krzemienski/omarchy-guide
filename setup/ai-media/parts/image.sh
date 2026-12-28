@@ -1,8 +1,8 @@
-# ComfyUI as a user of its own, with four image models. It cannot read your home folder or use docker.
+# ComfyUI as a user of its own, with its image models. It cannot read your home folder or use docker.
 # shellcheck shell=bash
 comfy_tag=v0.50.0 comfy_commit=908b255d84823bcd8449ce149bdd1ef3706a6490
 comfy_home=/srv/ai comfy_url=http://127.0.0.1:8188
-image_models=(zimage krea sdxl sdxl-lora flux)
+image_models=(zimage krea krea-uncensored sdxl sdxl-lora flux)
 
 as_comfy() { root -u comfyui env -C $comfy_home HOME=$comfy_home/user UV_CACHE_DIR=$comfy_home/.cache/uv UV_PYTHON_INSTALL_DIR=$comfy_home/python "$@"; }
 comfy_up() { curl -sf -m 5 "$comfy_url/api/system_stats" >/dev/null; }
@@ -18,8 +18,8 @@ setup_image() {
 connect_webui() { # the image button in the chat page; your own settings there are left alone
   [[ -n $(docker ps -q -f name='^open-webui$') ]] || { skipped "the chat page's image button: set up webui, then this part again"; return 0; }
   local flows=$KIT/comfy/workflows said
-  said=$(jq -n --slurpfile i "$flows/inputs.json" --slurpfile m "$flows/zimage.api.json" --slurpfile e "$flows/flux-edit.api.json" \
-    '{make: {workflow: $m[0], inputs: $i[0].zimage}, edit: {workflow: $e[0], inputs: $i[0]["flux-edit"]}}' |
+  said=$(jq -n --slurpfile i "$flows/inputs.json" --slurpfile m "$flows/krea.api.json" --slurpfile e "$flows/flux-edit.api.json" \
+    '{make: {workflow: ($m[0] | (.[].inputs | select(.unet_name?) | .unet_name) = "KreaNoct_V4_int8_convrot.safetensors"), inputs: $i[0].krea}, edit: {workflow: $e[0], inputs: $i[0]["flux-edit"]}}' |
     docker exec -i -w /app/backend open-webui python3 -c "$(<"$KIT/webui/connect-images.py")" 2>/dev/null | tail -n 1)
   case $said in changed) changed "the chat page's image button" ;; same) ok "the chat page's image button" ;; *) fail "the chat page's image button" ;; esac
 }
@@ -114,6 +114,7 @@ verify_image() {
   $generate || return 0
   made "fast image" zimage
   made "best image" krea
+  made "best image, uncensored" krea --uncensored
   made "Stable Diffusion" sdxl
   made "Stable Diffusion with a style" sdxl-lora
   made "edited image" flux-edit

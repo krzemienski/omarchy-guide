@@ -1,7 +1,7 @@
 # Video models for ComfyUI.
 # shellcheck shell=bash
 source "$KIT/parts/image.sh"
-video_models=(wan5b ltx)
+video_models=(wan5b ltx ltx-uncensored)
 
 setup_video() {
   comfy_up || { fail "set up image first"; return 1; }
@@ -14,6 +14,7 @@ verify_video() {
   made "clip without sound" --watch wan5b-t2v
   made "clip from text" --watch ltx25-t2v
   made "clip from an image" --watch ltx25-i2v
+  made "clip from text, uncensored" --watch ltx25-t2v --uncensored
 }
 remove_video() {
   local model files=()
