@@ -5,6 +5,7 @@ For people and coding agents who want to change something here. What each part d
 ## Where to start
 
 - The setup: [setup.sh](../setup.sh), the kinds of step in [setup/lib.sh](../setup/lib.sh), and one file per part in `setup/parts/`. A part lists its steps once. The same line installs, checks, previews and undoes, so the four cannot drift apart.
+- What differs between Omarchy and a Mac is in `setup/os/linux.sh` and `setup/os/mac.sh`; `setup/lib.sh` loads one of them by `uname`. The Mac's parts are in `setup/mac/parts/`, with the same name where the purpose is the same, its lists in `setup/lists/mac/` and its files in `setup/files/mac/`. A Linux file is never changed for the Mac's sake.
 - To add a program, add a line to a list in `setup/lists/`. To add a part, add a file in `setup/parts/` and its name to `all_parts`, and describe it in the README and in [parts.md](parts.md); a test looks for both.
 - The desktop pieces and their safety net: [gnome-ways/gnome-ways](../gnome-ways/gnome-ways). A piece is one Lua file, plus its list of keys in `gnome-ways/pieces/`.
 - Colours: `share/hyper-themes/palettes/`. Everything else in `share/hyper-themes` that carries a colour is generated, except the Ghostty shaders, and `python3 tools/hyper-themes/generate.py --check` fails when a generated file was edited by hand.
@@ -38,6 +39,10 @@ For people and coding agents who want to change something here. What each part d
 
 **The themes stay flat black with text at 4.5:1 or better.** `tools/hyper-themes/contrast.py` lists what falls below. A colour that is true to its source but too dark is lightened.
 
+**One engine for both systems.** A separate Mac installer would need its own records and its own undo, and that is where almost every fault found in review has been.
+
+**A value that is set but not in force yet is `waiting`.** macOS lets some settings count only after a dialog or a new login. Taking the old reading for a choice of the user's would leave the setting alone for ever.
+
 ## What the platform forces
 
 - Hyprland clears its configuration errors within a tenth of a second of a reload. Read them in the same request: `hyprctl --batch 'reload ; configerrors'`. Two separate calls make a broken configuration look clean.
@@ -53,10 +58,12 @@ For people and coding agents who want to change something here. What each part d
 
 ```bash
 tests/test-setup.sh                         # the setup itself, in a throwaway home (seconds)
+SETUP_OS=mac tests/test-setup.sh            # the Mac's side, with stand-ins for Apple's commands
+tests/test-bash32.sh                        # both sides under bash 3.2, which macOS brings (needs Docker)
 tools/check-private.sh                      # nothing personal, no keys
 python3 tools/hyper-themes/generate.py --check
 tools/hyper-themes/tests/test-install.sh    # the theme installer
 tools/agent-themes/test-install             # themes for the other agents
 ```
 
-They need no special machine. Whether everything installs was tried in a clean Arch container with Omarchy's package list, and the desktop with real key presses in a virtual Omarchy. Neither is part of this repository. If you change a desktop piece, start with `--dry-run`, then try it in a virtual machine, or with the console rescue from the [README](../README.md#if-something-goes-wrong) at hand.
+They need no special machine. On every push GitHub also runs them on macOS 27 (`.github/workflows/mac.yml`), together with `tests/test-on-mac.sh`, which changes real macOS settings and therefore refuses to start anywhere else. Whether everything installs was tried in a clean Arch container with Omarchy's package list, and the desktop with real key presses in a virtual Omarchy. Neither is part of this repository. If you change a desktop piece, start with `--dry-run`, then try it in a virtual machine, or with the console rescue from the [README](../README.md#if-something-goes-wrong) at hand.

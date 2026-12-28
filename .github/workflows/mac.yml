@@ -1,0 +1,65 @@
+name: tests
+on:
+  push:
+    branches-ignore: [gh-pages]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # Without the videos, as the README tells people with a Mac to do it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !*.mp4
+      - run: bash tests/test-setup.sh
+      - run: SETUP_OS=mac bash tests/test-setup.sh
+      - run: tests/test-bash32.sh
+
+  mac:
+    runs-on: xcode-27 # the runner with macOS 27; there is no label macos-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !*.mp4
+      - name: This is bash 3.2 on macOS 27
+        run: |
+          sw_vers
+          /bin/bash --version | grep -F 'version 3.2'
+      - name: Every script is valid for it
+        run: git ls-files '*.sh' | while IFS= read -r f; do /bin/bash -n "$f" || exit 1; done
+      - name: The setup, in a throwaway home
+        run: /bin/bash tests/test-setup.sh
+      - name: A look at every part changes nothing
+        run: |
+          /bin/bash setup.sh --list
+          /bin/bash setup.sh --dry-run all
+      - name: Homebrew is found also when it is not on PATH
+        run: PATH=/usr/bin:/bin:/usr/sbin:/sbin /bin/bash setup.sh --dry-run all
+      - name: The search for secrets works here
+        run: |
+          brew install -q gitleaks
+          /bin/bash tools/check-private.sh
+          printf 'aws_secret_access_key = "%s%s"\n' 'wJalrXUtnFEMI7K7MDENG' 'bPxRfiCYzR8kQ2vTnLw' >docs/planted.txt
+          ! /bin/bash tools/check-private.sh
+          rm docs/planted.txt
+      - name: The steps that change macOS itself
+        run: /bin/bash tests/test-on-mac.sh

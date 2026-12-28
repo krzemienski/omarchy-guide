@@ -1,5 +1,5 @@
 #!/bin/bash
-# Turn a fresh Omarchy 4 into this setup, or compare, update or undo it.
+# Turn a fresh Omarchy 4, or a Mac with an Apple chip, into this setup, or compare, update or undo it.
 #
 #   ./setup.sh                      the recommended parts; shows them and asks once
 #   ./setup.sh all                  every part, also the large ones
@@ -18,9 +18,7 @@
 # ~/.local/state/omarchy-setup. Personal values go in ~/.config/omarchy-setup/private.conf.
 set -uo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-# A login over SSH or a text console may lack these, and Omarchy's commands need them.
-export OMARCHY_PATH=${OMARCHY_PATH:-/usr/share/omarchy} PATH=$HOME/.local/bin:$PATH
-[[ :$PATH: == *":$OMARCHY_PATH/bin:"* ]] || PATH=$PATH:$OMARCHY_PATH/bin
+export PATH=$HOME/.local/bin:$PATH
 source "$here/setup/lib.sh"
 
 usage() { sed -n '2,/^set /p' "$0" | sed -e '/^set /d' -e 's/^# \{0,1\}//'; }
@@ -39,11 +37,13 @@ while (($#)); do
   -h | --help) usage; exit ;;
   -*) die "unknown option: $1 (try --help)" ;;
   all) everything=true ;;
-  *) [[ -f $here/setup/parts/$1.sh ]] || die "unknown part: $1 (try --list)"; chosen+=("$1") ;;
+  *) reason=$(not_here "$1"); [[ -z $reason ]] || die "$1 is not for this system: $reason"
+    [[ -f $parts_dir/$1.sh ]] || die "unknown part: $1 (try --list)"; chosen+=("$1") ;;
   esac
   shift
 done
 export mode yes
+((${#all_parts[@]})) || { echo "There are no parts for this system yet."; exit; } # and bash 3.2 cannot expand an empty list
 
 if $list; then
   for part in "${all_parts[@]}"; do
@@ -54,7 +54,7 @@ if $list; then
 fi
 
 ((EUID != 0)) || die "run this as your normal user, not with sudo; it asks for your password when it needs it"
-[[ -d /usr/share/omarchy && -d $HOME/.config/hypr ]] || die "this needs Omarchy 4, and one login to its desktop"
+gate
 
 if $everything; then
   chosen=()
@@ -68,7 +68,7 @@ elif ((${#chosen[@]} == 0)); then
   done
 fi
 if [[ $mode == remove ]]; then # what came last goes first
-  reversed=(); for part in "${chosen[@]}"; do reversed=("$part" "${reversed[@]}"); done; chosen=("${reversed[@]}")
+  reversed=(); for part in "${chosen[@]}"; do reversed=("$part" ${reversed[@]+"${reversed[@]}"}); done; chosen=("${reversed[@]}")
 fi
 
 if [[ $mode == apply || $mode == remove ]] && ! $yes; then
@@ -79,6 +79,7 @@ if [[ $mode == apply || $mode == remove ]] && ! $yes; then
   [[ $answer == [yY]* ]] || { echo "Nothing changed."; exit 1; }
 fi
 
+prepare
 : >"$results"
 for part in "${chosen[@]}"; do run_part "$part"; done
 summary

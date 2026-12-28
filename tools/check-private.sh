@@ -26,7 +26,12 @@ if [[ -r $conf ]]; then
 fi
 if command -v gitleaks >/dev/null; then
   copy=$(mktemp -d); trap 'rm -rf "$copy"' EXIT
-  files | grep -zvE '\.(mp4|png|jpe?g|webp|vsix)$' | xargs -0 cp --parents -t "$copy" 2>/dev/null
+  # With tar, because a Mac's cp cannot keep the folders; and a copy that is not whole must not pass.
+  list=$copy.list
+  files | tr '\0' '\n' | grep -vE '\.(mp4|png|jpe?g|webp|vsix)$' | while IFS= read -r f; do [[ ! -f $f ]] || printf '%s\n' "$f"; done >"$list"
+  tar -cf - -T "$list" | tar -xf - -C "$copy"
+  want=$(grep -c . "$list"); got=$(find "$copy" \( -type f -o -type l \) | grep -c .); rm -f "$list"
+  [[ $want == "$got" ]] || { echo "only $got of $want files could be searched for keys"; bad=1; }
   gitleaks dir --no-banner --redact "$copy" >"$copy.log" 2>&1 || { sed "s|$copy/||" "$copy.log" | grep -E "File|RuleID|leaks" ; bad=1; }
   rm -f "$copy.log"
 fi

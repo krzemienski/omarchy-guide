@@ -2,6 +2,7 @@
 # private work: research, recordings of tests, plans, and the lab machine with its access data.
 /*
 !/.gitignore
+!/.github/
 !/README.md
 !/LICENSE
 !/NOTICE

@@ -1,16 +1,32 @@
 #!/bin/bash
 # The setup itself, in a throwaway home: installing, checking and undoing each kind of step, and the docs.
+# On a Mac it tests the Mac's side. SETUP_OS=mac does that on Linux too, with stand-ins for Apple's commands.
 # shellcheck disable=SC2016
 set -uo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
-mkdir -p "$T/omarchy" "$T/r/setup/parts" "$T/r/setup/lists" "$T/home/.config/hypr" "$T/home/.config/omarchy-setup"
-sed "s#/usr/share/omarchy#$T/omarchy#" "$repo/setup.sh" >"$T/r/setup.sh"; chmod +x "$T/r/setup.sh"
-sed 's/^all_parts=(.*)$/all_parts=(one two three)/' "$repo/setup/lib.sh" >"$T/r/setup/lib.sh"
-mkdir -p "$T/r/setup/files"; cp "$repo/setup/merge.jq" "$T/r/setup/"
+case ${SETUP_OS:-$(uname -s)} in Darwin | mac) os=mac parts=setup/mac/parts ;; *) os=linux parts=setup/parts ;; esac
+export SETUP_OS=$os PATH
+if [[ $os == mac && $(uname -s) != Darwin ]]; then
+  mkdir -p "$T/stubs"; PATH=$T/stubs:$PATH
+  printf '#!/bin/sh\n[ "$1" = -m ] && echo "${FAKE_CHIP:-arm64}" || echo Darwin\n' >"$T/stubs/uname"
+  printf '#!/bin/sh\necho "${FAKE_MACOS:-27.3.1}"\n' >"$T/stubs/sw_vers"
+  printf '#!/bin/sh\necho "brew $*" >>"$HOME/brew.log"\n' >"$T/stubs/brew"
+  chmod +x "$T"/stubs/*
+fi
+hash_of() { if command -v shasum >/dev/null; then shasum -a 256; else sha256sum; fi | cut -c1-64; }
+joined() { paste -sd"$1" -; }
+swap() { sed "$1" "$2" >"$T/swap" && cat "$T/swap" >"$2"; } # `sed -i` is not the same on a Mac
+mkdir -p "$T/omarchy" "$T/r/setup/lists" "$T/r/$parts" "$T/home/.config/hypr" "$T/home/.config/omarchy-setup"
+cp -R "$repo/setup/os" "$repo/setup/kinds" "$T/r/setup/"
+swap "s#/usr/share/omarchy#$T/omarchy#g" "$T/r/setup/os/linux.sh"
+swap 's/^all_parts=(.*)$/all_parts=(one two three four)/' "$T/r/setup/os/mac.sh"
+cp "$repo/setup.sh" "$T/r/setup.sh"; chmod +x "$T/r/setup.sh"
+sed 's/^all_parts=(.*)$/all_parts=(one two three four)/' "$repo/setup/lib.sh" >"$T/r/setup/lib.sh"
+mkdir -p "$T/r/setup/files"; cp "$repo"/setup/*.jq "$T/r/setup/"
 printf 'theirs = @@OMNIROUTE_HOST@@\ngone = @@TETHER_SETTINGS@@\nkept = 1\n' >"$T/r/setup/files/conf"
 echo '{"a":1,"deep":{"x":2,"y":3}}' >"$T/r/setup/files/ours.json"; echo '{"deep":{"z":[1]}}' >"$T/r/setup/files/more.json"
-cat >"$T/r/setup/parts/one.sh" <<'S'
+cat >"$T/r/$parts/one.sh" <<'S'
 about="first"
 recommended=yes
 steps() {
@@ -23,13 +39,13 @@ steps() {
 S
 {
   printf 'about="second"\nrecommended=no\n'
-  grep '^unchanged()' "$repo/setup/parts/tools.sh"; sed -n '/^binary_/,/^}/p' "$repo/setup/parts/tools.sh"
+  grep '^unchanged()' "$repo/setup/kinds/tools.sh"; sed -n '/^binary_/,/^}/p' "$repo/setup/parts/tools.sh"
   cat <<'S'
 curl() { while (($#)); do [[ $1 == -o ]] && echo program >"$2"; shift; done; }
-steps() { step "good" binary good-tool x "$(echo program | sha256sum | cut -c1-64)" -; step "tampered" binary bad-tool x 0000 -; }
+steps() { step "good" binary good-tool x "$(cat "$HOME/../program.sum")" -; step "tampered" binary bad-tool x 0000 -; }
 S
-} >"$T/r/setup/parts/two.sh"
-cat >"$T/r/setup/parts/three.sh" <<'S'
+} >"$T/r/$parts/two.sh"
+cat >"$T/r/$parts/three.sh" <<'S'
 about="third"
 recommended=no
 name_get() { [[ ! -e $HOME/silent ]] && { cat "$HOME/$1" 2>/dev/null || true; }; }
@@ -42,7 +58,15 @@ steps() {
   if needs "router" OMNIROUTE_URL; then step "router" json router.json .settings.json; fi
 }
 S
+cat >"$T/r/$parts/four.sh" <<'S'
+about="fourth"
+recommended=no
+late_get() { cat "$HOME/late"; }
+late_set() { echo "$1" >"$HOME/asked"; [[ $(cat "$HOME/late") == "$1" ]] || waits="accept the dialog"; }
+steps() { step "late" value late new late; }
+S
 echo '{"env":{"URL":"@@OMNIROUTE_URL@@"}}' >"$T/r/setup/files/router.json"
+echo program | hash_of >"$T/program.sum"
 export HOME=$T/home; unset XDG_STATE_HOME XDG_CONFIG_HOME
 touch "$T/gitconfig-start"
 passed=0 failed=0
@@ -52,7 +76,7 @@ count() { awk '/^== Result/ { exit } { print }' "$T/out" | grep -c "^  $1 "; }
 texts() { cat "$HOME/.conf" "$HOME/.rc"; }
 json() { jq -cS . "$HOME/.settings.json"; }
 echo "OMNIROUTE_URL='https://router.example:8443/x'" >"$HOME/.config/omarchy-setup/private.conf"
-echo mine >"$HOME/.conf"; printf 'first\nsize = 9\nlast\n' >"$HOME/.rc"; echo '{"a":7,"b":"keep"}' >"$HOME/.settings.json"
+echo old >"$HOME/late"; echo mine >"$HOME/.conf"; printf 'first\nsize = 9\nlast\n' >"$HOME/.rc"; echo '{"a":7,"b":"keep"}' >"$HOME/.settings.json"
 before=$(texts) before_json=$(json)
 
 run; is "asks, and refuses without a terminal" "$code" 2
@@ -60,8 +84,8 @@ run --dry-run; is "a preview changes nothing" "$(texts) $(json)" "$before $befor
 is "a preview keeps no record" "$(ls -A "$HOME/.local/state" 2>/dev/null)" ""
 run --check; is "check finds the differences" "$code $(count missing) $(count differs)" "1 0 4"
 run --yes; is "installs" "$code $(count done) $(count skipped)" "0 4 1"
-is "private values are filled in, lines without one are left out" "$(paste -sd';' "$HOME/.conf")" "theirs = router.example;kept = 1"
-is "one line changes, the rest stays" "$(paste -sd';' "$HOME/.rc")" "first;size = 14;last"
+is "private values are filled in, lines without one are left out" "$(joined ';' <"$HOME/.conf")" "theirs = router.example;kept = 1"
+is "one line changes, the rest stays" "$(joined ';' <"$HOME/.rc")" "first;size = 14;last"
 is "json is merged" "$(json)" '{"a":1,"b":"keep","deep":{"x":2,"y":3,"z":[1]}}'
 run --yes; is "a second run does nothing" "$(count ok) $(count done)" "4 0"
 run --check; is "check is content" "$code" 0
@@ -69,10 +93,10 @@ jq '.deep.y = 99' "$HOME/.settings.json" >"$T/j" && cat "$T/j" >"$HOME/.settings
 run --yes --remove one; is "undo puts your files back" "$(texts)" "$before"
 is "and your settings, except what you changed since" "$(json)" '{"a":7,"b":"keep","deep":{"y":99}}'
 run --yes one; echo edited >>"$HOME/.conf"; run --yes one; is "a line added at the end stays" "$(tail -n 1 "$HOME/.conf") $(count yours)" "edited 1"
-sed -i 's/kept = 1/kept = 2/' "$T/r/setup/files/conf"; run --yes one; is "also through an update" "$(paste -sd';' "$HOME/.conf")" "theirs = router.example;kept = 2;edited"
-sed -i 's/kept = 2/kept = 1/' "$T/r/setup/files/conf"
+swap 's/kept = 1/kept = 2/' "$T/r/setup/files/conf"; run --yes one; is "also through an update" "$(joined ';' <"$HOME/.conf")" "theirs = router.example;kept = 2;edited"
+swap 's/kept = 2/kept = 1/' "$T/r/setup/files/conf"
 run --yes --remove one; is "an edited file is left alone" "$(tail -n 1 "$HOME/.conf")" edited
-run --yes one; is "and kept before it is replaced" "$(tail -qn 1 "$HOME"/.local/state/omarchy-setup/kept/*/.conf | sort -u)" edited
+run --yes one; is "and kept before it is replaced" "$(for f in "$HOME"/.local/state/omarchy-setup/kept/*/.conf; do tail -n 1 "$f"; done | sort -u)" edited
 run --yes two; is "a wrong checksum is not installed, and is named" "$code $(ls "$HOME/.local/bin") $(grep -c 'two: FAILED  tampered' "$T/out")" "1 good-tool 1"
 run --yes --remove all; is "all: only what was set up" "$code $(ls -A "$HOME/.local/bin")$(cat "$HOME/.local/state/omarchy-setup/parts")" "0 "
 run --yes --remove all; is "nothing left to remove" "$code" 0
@@ -95,16 +119,50 @@ mv "$HOME/outer" "$T/gone"; run --yes three; echo x >"$HOME/outer/custom/mine"; 
 is "a clone of ours with files of yours in it stays" "$(cat "$HOME/outer/custom/mine")" x
 rm "$HOME/outer/custom/mine"; git -C "$HOME/outer" -c user.name=t -c user.email=t@localhost commit -q --allow-empty -m mine
 rm -rf "$HOME/.local/state/omarchy-setup"; mkdir -p "$HOME/.local/state/omarchy-setup"; echo "clone outer" >"$HOME/.local/state/omarchy-setup/made"
-run --yes --remove three; is "a clone with a commit of yours stays" "$(git -C "$HOME/outer" log --oneline | wc -l)" 2
+run --yes --remove three; is "a clone with a commit of yours stays" "$(git -C "$HOME/outer" log --oneline | grep -c .)" 2
 echo me >"$HOME/who"; run --yes three; touch "$HOME/silent"; run --yes --remove three; one="$code $(cat "$HOME/.local/state/omarchy-setup/was/who")"
 rm "$HOME/silent"; run --yes --remove three; is "no answer is not taken for no value" "$one $code $(cat "$HOME/who")" "1 me 0 me"
 echo '{"env":{"OLD":"1"}}' >"$T/r/setup/files/router.json"; run --yes three; echo '{"env":{"NEW":"1"}}' >"$T/r/setup/files/router.json"; run --yes three
 run --yes --remove three; is "a setting that a later version drops goes too" "$(json)" '{"b":"keep"}'
 rm -rf "$HOME/outer"; run --yes three; git -C "$HOME/outer" checkout -q --detach; git -C "$HOME/outer" -c user.name=t -c user.email=t@localhost commit -q --allow-empty -m loose
-run --yes --remove three; is "nor one with a commit on no branch" "$(git -C "$HOME/outer" log --oneline | wc -l)" 2
+run --yes --remove three; is "nor one with a commit on no branch" "$(git -C "$HOME/outer" log --oneline | grep -c .)" 2
 mkdir "$HOME/dots"; echo linked >"$HOME/dots/conf"; rm -f "$HOME/.conf"; ln -s dots/conf "$HOME/.conf"
 rm -rf "$HOME/.local/state/omarchy-setup"; run --yes one; run --yes --remove one; is "a link comes back as a link" "$(readlink "$HOME/.conf") $(cat "$HOME/.conf")" "dots/conf linked"
 is "no private value is left in /tmp" "$(find "${TMPDIR:-/tmp}" -maxdepth 1 -name 'tmp.*.src' -newer "$T/gitconfig-start" 2>/dev/null)" ""
+
+# a value that counts only after a dialog or a new login
+run --yes four; is "set, but not in force yet: waiting, with the reason" "$code $(count waiting) $(grep -c 'the dialog' "$T/out")" "0 1 2"
+run --check four; is "a check still names it, and does not call it yours" "$code $(count waiting) $(count yours)" "1 1 0"
+run --yes four; is "a second run asks again, and it stays waiting" "$(count waiting) $(count yours)" "1 0"
+echo new >"$HOME/late"; run --yes four; is "in force: ok, and from now on ours" "$code $(count ok) $(cat "$HOME/.local/state/omarchy-setup/ours/late")" "0 1 new"
+run --check four; is "and content" "$code" 0
+run --yes --remove four; is "taking it back waits too, and says so" "$(cat "$HOME/asked") $(count stays)" "old 1"
+echo old >"$HOME/late"
+
+cp "$HOME/.config/omarchy-setup/private.conf" "$T/conf"
+echo "OMNIROUTE_URL='https://a.example;touch x/y'" >"$HOME/.config/omarchy-setup/private.conf"
+run --yes three; is "a router host with shell characters is refused" "$code $(grep -c 'FAILED .*may only have' "$T/out") $(json)" '1 2 {"b":"keep"}'
+cp "$T/conf" "$HOME/.config/omarchy-setup/private.conf"; run --yes --remove all
+
+is "home folder in a message, sizes, and how a file begins" "$(
+  here=$repo mode=check; source "$repo/setup/lib.sh"
+  printf 'abc' >"$T/a"; printf 'abcdef' >"$T/b"; : >"$T/empty"
+  tilde "$HOME/x"; size "$T/b"; begins "$T/a" "$T/b" && echo yes; begins "$T/b" "$T/a" || echo no; begins "$T/empty" "$T/a" && echo yes
+)" "~/x6
+yes
+no
+yes"
+if [[ $os == mac ]]; then
+  run hardware; is "a part that a Mac cannot have is refused, with the reason" "$code $(grep -c 'not for this system: it is a rule' "$T/out") $(cat "$HOME/.local/state/omarchy-setup/parts" 2>/dev/null)" "2 1 "
+fi
+if [[ -d $T/stubs ]]; then
+  FAKE_CHIP=x86_64 run --check; is "an Intel Mac is refused" "$code $(grep -c 'Apple chip' "$T/out")" "2 1"
+  FAKE_MACOS=26.7 run --check; is "an older macOS is refused" "$code $(grep -c 'macOS 27 or later; this Mac has 26.7' "$T/out")" "2 1"
+  mv "$T/stubs/brew" "$T/brew"; rm -rf "$HOME/.local/state/omarchy-setup"
+  run --yes one; is "without Homebrew nothing is written, and the way to get it is shown" "$code $(grep -c 'brew.sh' "$T/out") $(ls -A "$HOME/.local/state")" "2 1 "
+  run --yes --remove all; is "but removing works without it" "$code" 0
+  mv "$T/brew" "$T/stubs/brew"
+fi
 
 run bogus; is "unknown part" "$code" 2
 run --theme; is "theme without a name" "$code" 2
@@ -125,13 +183,13 @@ flat=$(
     mv "$T/was" "$state/json/$k.was"; json_record $k "$T/want.json" false
   done
   jq -c . <<<"$now"; merge 'undo($o[0]; $w[0]; $deep)' $k false <<<"$now" | jq -c .
-  printf 'font = a\nfont = b\n' >"$HOME/fonts"; line_set 'font = c' fonts '^font *=' first; paste -sd';' "$HOME/fonts"
+  printf 'font = a\nfont = b\n' >"$HOME/fonts"; line_set 'font = c' fonts '^font *=' first; joined ';' <"$HOME/fonts"
 )
-is "whole values: updated and put back, and the first of two lines" "$(paste -sd' ' <<<"$flat")" '{"roles":{"a":"3"},"other":1} {"roles":{"a":"mine"},"other":1} font = c;font = b'
-is "desktop: the switcher counts only when its piece is on" "$(paste -sd' ' <<<"$got")" "fine needs the switcher"
+is "whole values: updated and put back, and the first of two lines" "$(joined ' ' <<<"$flat")" '{"roles":{"a":"3"},"other":1} {"roles":{"a":"mine"},"other":1} font = c;font = b'
+is "desktop: the switcher counts only when its piece is on" "$(joined ' ' <<<"$got")" "fine needs the switcher"
 for file in setup/parts/*.sh; do
   part=$(basename "$file" .sh)
-  is "$part is described" "$(grep -c "^## $part\$" docs/parts.md) $(grep -cF "| [\`$part\`]" README.md) $(grep -c "^all_parts=.*\b$part\b" setup/lib.sh)" "1 1 1"
+  is "$part is described" "$(grep -c "^## $part\$" docs/parts.md) $(grep -cF "| [\`$part\`]" README.md) $(grep '^all_parts=' setup/lib.sh | grep -cw "$part")" "1 1 1"
 done
 is "claude plugins: the number in the text" "$(grep -c @ setup/lists/claude-plugins)" "$(grep -oE '[0-9]+ Claude Code plugins' setup/parts/agents.sh | cut -d' ' -f1)"
 is "library: the number in the text" "$(grep -vc '^#' setup/lists/community-themes.tsv)" "$(grep -oE '^about="[0-9]+' setup/parts/library.sh | cut -d'"' -f2)"
@@ -146,5 +204,5 @@ for f in README.md docs/*.md; do
     grep -qxF -- "$place" <<<"$places" || is "place in a page" "$f: $to#$place" ""
   done < <(grep -oE '\]\([^):]*#[^)]+' "$f" | cut -c3-)
 done
-for f in setup.sh setup/lib.sh setup/parts/*.sh tools/*.sh; do bash -n "$f" || is "$f" broken ""; done
+for f in setup.sh setup/lib.sh setup/*/*.sh setup/mac/parts/*.sh tools/*.sh tests/*.sh; do [[ -e $f ]] || continue; bash -n "$f" || is "$f" broken ""; done
 echo "passed: $passed, failed: $failed"; ((failed == 0))
