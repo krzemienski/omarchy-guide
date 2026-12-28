@@ -1,0 +1,26 @@
+{
+  "name": "hyper-phosphor",
+  "type": "custom",
+  "Background": "#000000",
+  "Foreground": "#EFFFF2",
+  "LightBlue": "#8CB6FF",
+  "AccentBlue": "#4C8DFF",
+  "AccentPurple": "#2BFF6E",
+  "AccentCyan": "#25CFA6",
+  "AccentGreen": "#25D95F",
+  "AccentYellow": "#D8E03A",
+  "AccentRed": "#FF4D4D",
+  "Comment": "#697F70",
+  "Gray": "#65806D",
+  "DarkGray": "#3a413c",
+  "DiffAdded": "#06210e",
+  "DiffRemoved": "#260c0c",
+  "GradientColors": [
+    "#2BFF6E",
+    "#FF9A3D"
+  ],
+  "border": {
+    "default": "#3a413c",
+    "focused": "#2BFF6E"
+  }
+}

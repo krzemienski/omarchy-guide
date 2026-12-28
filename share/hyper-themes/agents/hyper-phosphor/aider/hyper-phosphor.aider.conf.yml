@@ -1,0 +1,13 @@
+# hyper-phosphor for aider: phosphor green over flat black.
+# Merge these keys into ~/.aider.conf.yml (install.sh --theme hyper-phosphor --activate --only aider does it with yq).
+dark-mode: true
+user-input-color: "#2BFF6E"
+assistant-output-color: "#EFFFF2"
+tool-output-color: "#65806D"
+tool-error-color: "#FF4D4D"
+tool-warning-color: "#FF9A3D"
+completion-menu-color: "#EFFFF2"
+completion-menu-bg-color: "#121C15"
+completion-menu-current-color: "#000000"
+completion-menu-current-bg-color: "#2BFF6E"
+code-theme: fruity

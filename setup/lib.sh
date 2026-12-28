@@ -164,13 +164,12 @@ recorded() { [[ -f $record ]] && P=$1 awk -F'\t' '$2 == ENVIRON["P"] { print $1;
 forget() { [[ -f $record ]] || return 0; P=$1 awk -F'\t' '$2 != ENVIRON["P"]' "$record" >"$record.new" && mv "$record.new" "$record"; }
 source_of() { # NAME: the file as it should be. @@NAME@@ is a private value; a line whose value is not set is left out.
   local text name value out=$results.src
-  if ! grep -qE "@@[A-Z_]*@@${keytool:+|secret-tool}" "$here/setup/files/$1" 2>/dev/null; then echo "$here/setup/files/$1"; return; fi
-  text=$(<"$here/setup/files/$1")
+  if ! grep -qE "@@[A-Z_]*@@" "$here/setup/files/$1" 2>/dev/null && ! differs_here "$1"; then echo "$here/setup/files/$1"; return; fi
+  text=$(for_here "$1")
   while [[ $text =~ @@([A-Z_]+)@@ ]]; do
     name=${BASH_REMATCH[1]} value=$(private "${BASH_REMATCH[1]}")
     if [[ -n $value ]]; then text=${text//"@@$name@@"/"$value"}; else text=$(grep -vF "@@$name@@" <<<"$text"); fi
   done
-  [[ -z ${keytool:-} ]] || text=${text//secret-tool/"$keytool"} # a Mac has no secret-tool; setup/os/mac.sh names ours
   (umask 077; printf '%s\n' "$text" >"$out"); echo "$out"
 }
 begins() { [[ -f $1 && -f $2 ]] && { [[ ! -s $1 ]] || head -c "$(size "$1")" -- "$2" | cmp -s -- "$1" -; }; } # does file 2 begin with all of file 1?

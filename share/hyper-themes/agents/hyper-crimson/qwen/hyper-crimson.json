@@ -1,0 +1,26 @@
+{
+  "name": "hyper-crimson",
+  "type": "custom",
+  "Background": "#000000",
+  "Foreground": "#FFF3F4",
+  "LightBlue": "#AEC6F2",
+  "AccentBlue": "#7E9FD6",
+  "AccentPurple": "#FF2B4A",
+  "AccentCyan": "#6FB9CC",
+  "AccentGreen": "#63BE7B",
+  "AccentYellow": "#E3B84C",
+  "AccentRed": "#FF3B4E",
+  "Comment": "#85767A",
+  "Gray": "#827378",
+  "DarkGray": "#413d3e",
+  "DiffAdded": "#0f1d12",
+  "DiffRemoved": "#26090c",
+  "GradientColors": [
+    "#FF2B4A",
+    "#FF8052"
+  ],
+  "border": {
+    "default": "#413d3e",
+    "focused": "#FF2B4A"
+  }
+}

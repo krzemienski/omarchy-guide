@@ -6,16 +6,18 @@
 # command (omp, hermes, code) or a checked edit of its settings file: jq for JSON, yq for YAML,
 # and a tomllib-verified edit for Codex's TOML. Every settings file is backed up before it changes.
 #
-# It never writes any file but hyper-black.* in a theme folder, and never touches Omarchy's
+# With --theme NAME it does the same for another of the ten Hyper themes, for the agents that have a file in
+# share/hyper-themes/agents/NAME. It never writes any file but the theme's own in a theme folder, and never touches Omarchy's
 # generated themes (omarchy.json, omarchy-system.json, omarchy.yaml).
 #
-# Usage: install.sh [--only LIST] [--activate] [--dry-run] [--uninstall] [--help]
+# Usage: install.sh [--theme NAME] [--only LIST] [--activate] [--dry-run] [--uninstall] [--help]
 
 # shellcheck disable=SC2016 # jq filters and awk programs are single-quoted on purpose
 set -euo pipefail
 
 THEME=hyper-black
 KIT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+FAMILY="hyper-black hyper-ember hyper-phosphor hyper-violet hyper-cobalt hyper-gold hyper-crimson hyper-ice hyper-mono hyper-lagoon"
 ALL_AGENTS="omp pi claude opencode gemini qwen hermes codex aider vscode"
 # VS Code is an editor, not an agent, and installs through its own CLI, so it is opt-in.
 DEFAULT_AGENTS="omp pi claude opencode gemini qwen hermes codex aider"
@@ -38,6 +40,7 @@ else
   VSCODE_SETTINGS=${VSCODE_SETTINGS:-${XDG_CONFIG_HOME:-$HOME/.config}/Code/User/settings.json}
 fi
 
+OWN_KIT=$KIT_DIR
 ACTIVATE=false
 DRY_RUN=false
 UNINSTALL=false
@@ -50,6 +53,8 @@ Install the hyper-black theme for your coding agents.
 
 Usage: $(basename "$0") [options]
 
+  --theme NAME  one of the ten Hyper themes (default: hyper-black); the others cover opencode, codex,
+                qwen, hermes and aider
   --only LIST   comma-separated agents (default: every one found on this machine)
                 agents: ${ALL_AGENTS// /, }
                 vscode is only installed when named here
@@ -97,6 +102,8 @@ resolve_link() {
   printf '%s\n' "$path"
 }
 
+kit_of() { if [[ $1 == hyper-black ]]; then printf '%s\n' "$OWN_KIT"; else printf '%s\n' "$OWN_KIT/../../hyper-themes/agents/$1"; fi; } # THEME
+
 is_kit_file() { [[ $(basename "$1") == "$THEME".* ]]; }
 
 backup_file() { # agent file
@@ -111,8 +118,16 @@ backup_file() { # agent file
 
 # The setting each agent had before --activate, so --uninstall --activate can put it back.
 prior_file() { printf '%s/hyper-black/%s.prior\n' "${XDG_STATE_HOME:-$HOME/.local/state}" "$1"; }
-save_prior() { # agent value
+is_family() { # agent value: one of our themes, as a name, a path or a setting of its own
+  local t
+  for t in $FAMILY; do
+    case $2 in "$t" | "\"$t\"" | *"/themes/$t.json"* | *"custom:$t\""* | *"\"name\":\"$t\""*) return 0 ;; esac
+  done
+  [[ $1 == aider ]] && aider_of_family
+}
+save_prior() { # agent value. One of our own is never the earlier one.
   local file
+  if [[ -f $(prior_file "$1") ]] && is_family "$1" "$2"; then return 0; fi
   file=$(prior_file "$1")
   if ! mkdir -p "$(dirname "$file")" || ! printf '%s\n' "$2" >"$file"; then
     fail "$1" "could not record its current setting; left unchanged"
@@ -631,12 +646,19 @@ yq_read() { # file key: print the scalar value ("" when absent)
   [[ $out == null ]] && out=""
   printf '%s\n' "$out"
 }
+yq_table() { # file: every setting at the top as "key<TAB>value", in one start of yq
+  case $(yq_flavor) in
+    go) yq eval -o=props "$1" 2>/dev/null | awk '{ i = index($0, " = "); if (i) print substr($0, 1, i - 1) "\t" substr($0, i + 3) }' ;;
+    python) yq -r 'to_entries[] | "\(.key)\t\(.value)"' "$1" 2>/dev/null ;;
+    *) return 1 ;;
+  esac
+}
 # Values that still hold the kit's color; dark-mode is left out of "the kit's" on uninstall.
 aider_matching_keys() {
-  local key literal current
+  local key literal table
+  table=$(yq_table "$1") || return 1
   while IFS=$'\t' read -r key literal; do
-    current=$(yq_read "$1" "$key") || return 1
-    [[ $current == "${literal//\"/}" ]] && printf '%s\n' "$key"
+    grep -Fxq -- "$key"$'\t'"${literal//\"/}" <<<"$table" && printf '%s\n' "$key"
   done < <(aider_pairs)
   return 0
 }
@@ -686,6 +708,20 @@ aider_apply() { # description yq-expression
     return 1
   fi
 }
+aider_of_family() { # does ~/.aider.conf.yml hold the colours of any of the ten?
+  local target table t snippet keep=$AIDER_SNIPPET
+  target=$(resolve_link "$AIDER_CONF")
+  [[ -s $target ]] || return 1
+  table=$(yq_table "$target") || return 1
+  for t in $FAMILY; do
+    snippet=$(kit_of "$t")/aider/$t.aider.conf.yml
+    [[ -f $snippet ]] || continue
+    AIDER_SNIPPET=$snippet
+    if ! aider_pairs | tr -d '"' | grep -Fxvq -f <(printf '%s\n' "$table"); then AIDER_SNIPPET=$keep; return 0; fi
+  done
+  AIDER_SNIPPET=$keep
+  return 1
+}
 aider_set() {
   local key literal expr="" prior="" target
   target=$(resolve_link "$AIDER_CONF")
@@ -694,7 +730,7 @@ aider_set() {
     prior+="$key"$'\t'"$([[ ! -s $target ]] || yq_read "$target" "$key")"$'\n'
   done < <(aider_pairs)
   if ! $DRY_RUN && [[ $(yq_flavor) != none ]]; then save_prior aider "$prior" || return 1; fi
-  aider_apply "set the hyper-black keys" "$expr" || return 1
+  aider_apply "set the $THEME keys" "$expr" || return 1
   if ! $DRY_RUN && ! aider_active; then
     fail aider "the keys did not read back as set in $(tilde "$AIDER_CONF")"
   fi
@@ -713,7 +749,7 @@ aider_unset() {
     fi # dark-mode stays when nothing shows that this script added it
   done < <(aider_matching_keys "$(resolve_link "$AIDER_CONF")")
   [[ -n $expr ]] || return 0
-  aider_apply "remove the hyper-black keys" "$expr" || return 1
+  aider_apply "remove the $THEME keys" "$expr" || return 1
   $DRY_RUN || forget_prior aider
 }
 
@@ -773,6 +809,13 @@ agent_found() {
 main() {
   while (($# > 0)); do
     case $1 in
+      --theme)
+        case " $FAMILY " in *" ${2:-} "*) ;; *) echo "unknown theme: ${2:-} (one of: $FAMILY)" >&2; exit 2 ;; esac
+        THEME=$2
+        KIT_DIR=$(kit_of "$THEME")
+        AIDER_SNIPPET=$KIT_DIR/aider/$THEME.aider.conf.yml
+        shift
+        ;;
       --only)
         [[ $# -ge 2 && -n $2 ]] || {
           echo "--only needs a list" >&2
@@ -818,7 +861,11 @@ main() {
     done
   else
     agents=$DEFAULT_AGENTS
+    [[ $THEME == hyper-black ]] || agents="opencode qwen hermes codex aider"
   fi
+  for agent in $agents; do
+    [[ -d $KIT_DIR/$agent ]] || { echo "$THEME has no file for $agent" >&2; exit 2; }
+  done
 
   # pi and OMP read the same folder when PI_CODING_AGENT_DIR is set, and each rejects the other's file.
   if [[ $OMP_DIR == "$PI_DIR" && " $agents " == *" omp "* && " $agents " == *" pi "* ]]; then

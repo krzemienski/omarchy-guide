@@ -1,0 +1,26 @@
+{
+  "name": "hyper-ember",
+  "type": "custom",
+  "Background": "#000000",
+  "Foreground": "#FFF4EC",
+  "LightBlue": "#93B0FF",
+  "AccentBlue": "#5B84F5",
+  "AccentPurple": "#FF6A1A",
+  "AccentCyan": "#3FB8A8",
+  "AccentGreen": "#5DBB4A",
+  "AccentYellow": "#F0A81E",
+  "AccentRed": "#FF3344",
+  "Comment": "#84776E",
+  "Gray": "#817269",
+  "DarkGray": "#413d3a",
+  "DiffAdded": "#0e1c0b",
+  "DiffRemoved": "#26080a",
+  "GradientColors": [
+    "#FF6A1A",
+    "#FF7A29"
+  ],
+  "border": {
+    "default": "#413d3a",
+    "focused": "#FF6A1A"
+  }
+}

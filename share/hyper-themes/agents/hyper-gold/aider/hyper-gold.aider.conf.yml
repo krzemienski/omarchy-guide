@@ -1,0 +1,13 @@
+# hyper-gold for aider: gold and bronze over flat black.
+# Merge these keys into ~/.aider.conf.yml (install.sh --theme hyper-gold --activate --only aider does it with yq).
+dark-mode: true
+user-input-color: "#FFC629"
+assistant-output-color: "#FFF9E8"
+tool-output-color: "#80775F"
+tool-error-color: "#FF5A47"
+tool-warning-color: "#F0924A"
+completion-menu-color: "#FFF9E8"
+completion-menu-bg-color: "#1C1911"
+completion-menu-current-color: "#000000"
+completion-menu-current-bg-color: "#FFC629"
+code-theme: fruity

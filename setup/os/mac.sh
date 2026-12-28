@@ -3,7 +3,7 @@
 # shellcheck shell=bash disable=SC2034,SC2154  # used by, and coming from, setup/lib.sh
 
 parts_dir=$here/setup/mac/parts
-all_parts=(packages tools shell desktop bar monitor)
+all_parts=(packages tools shell desktop themes bar monitor agents)
 
 not_here() { # PART: why a part that Omarchy has does not exist on a Mac, or nothing
   case $1 in
@@ -31,6 +31,19 @@ prepare() { # the settings of every part are merged with jq
   have jq || die "this needs jq: brew install jq"
 }
 
+# The files in setup/files are written for Linux. What differs on a Mac is put in on the way: the command that reads
+# the router's key, the models in the form for Apple's chips, and a shorter context where there is less memory.
+router_key=$HOME/.local/share/omarchy-setup/router-key
+ollama_context=65536; (($(sysctl -n hw.memsize 2>/dev/null || echo 0) >= 32 * 1024 * 1024 * 1024)) || ollama_context=32768
+for_here() {
+  sed -e "s#/usr/bin/secret-tool#$router_key#g" -e "s#secret-tool#$router_key#g" -e 's|^#!/usr/bin/bash$|#!/bin/bash|' \
+    -e 's/gemma4:12b-it-q4_K_M/gemma4:12b-mlx/g' -e 's/qwen3\.5:9b-q4_K_M/qwen3.5:9b-mlx/g' -e 's/qwen3\.5:9b-q8_0/qwen3.5:9b-mxfp8/g' \
+    -e 's/desktop keyring/login keychain/' -e 's/^  "\${args\[@\]}"/  ${args[@]+"${args[@]}"}/' \
+    -e 's/Check ollama\.service\./Start it with: .\/setup.sh ai/' \
+    -e "s/\\(OLLAMA_CONTEXT_LENGTH[>= ]*\\)65536/\\1$ollama_context/" -e "s/\\(\"context\": \\)65536/\\1$ollama_context/" \
+    -e "s/\\(PCT_OVERRIDE=\\)48/\\1$((ollama_context * 48 / 65536))/" "$here/setup/files/$1"
+}
+differs_here() { [[ -f $here/setup/files/$1 ]] && ! for_here "$1" | cmp -s - "$here/setup/files/$1"; }
 sum() { shasum -a 256 <"$1" | cut -c1-64; }
 # git, but a connection that hangs ends: a Mac has no `timeout`
 fetch() { GIT_TERMINAL_PROMPT=0 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=60 "$@"; }

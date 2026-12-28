@@ -83,9 +83,9 @@ elif name == "plutil":
         if args[2] == "raw" and last in at:
             print(base64.b64encode(at[last]).decode() if isinstance(at[last], bytes) else at[last])
             sys.exit(0)
-        if last not in at or not isinstance(at[last], (dict, list)):
+        if last not in at or args[2] == "json" and not isinstance(at[last], (dict, list)):
             sys.exit("no value at that key path")
-        out = json.dumps(at[last])
+        out = json.dumps(at[last]) if args[2] == "json" else plistlib.dumps(at[last]).decode()
         target = args[args.index("-o") + 1]
         print(out) if target == "-" else open(target, "w").write(out)
     elif what == "-replace":

@@ -32,7 +32,7 @@ if command -v gitleaks >/dev/null; then
   tar -cf - -T "$list" | tar -xf - -C "$copy"
   want=$(grep -c . "$list"); got=$(find "$copy" \( -type f -o -type l \) | grep -c .); rm -f "$list"
   [[ $want == "$got" ]] || { echo "only $got of $want files could be searched for keys"; bad=1; }
-  gitleaks dir --no-banner --redact "$copy" >"$copy.log" 2>&1 || { sed "s|$copy/||" "$copy.log" | grep -E "File|RuleID|leaks" ; bad=1; }
+  gitleaks dir --no-banner --redact -v "$copy" >"$copy.log" 2>&1 || { sed "s|$copy/||" "$copy.log" | grep -E "File|RuleID|leaks" ; bad=1; }
   rm -f "$copy.log"
 fi
 ((bad == 0)) && echo "nothing private found in $(files | tr -cd '\0' | wc -c) files"

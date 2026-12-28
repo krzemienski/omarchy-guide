@@ -1,0 +1,26 @@
+{
+  "name": "hyper-lagoon",
+  "type": "custom",
+  "Background": "#000000",
+  "Foreground": "#EEFFFB",
+  "LightBlue": "#92C2FF",
+  "AccentBlue": "#4F9BF5",
+  "AccentPurple": "#17E9C4",
+  "AccentCyan": "#1FCFC8",
+  "AccentGreen": "#3FD68B",
+  "AccentYellow": "#E6CC55",
+  "AccentRed": "#FF5D5D",
+  "Comment": "#6B8079",
+  "Gray": "#677E77",
+  "DarkGray": "#3a413f",
+  "DiffAdded": "#092015",
+  "DiffRemoved": "#260e0e",
+  "GradientColors": [
+    "#17E9C4",
+    "#FF9466"
+  ],
+  "border": {
+    "default": "#3a413f",
+    "focused": "#17E9C4"
+  }
+}

@@ -1,0 +1,13 @@
+# hyper-cobalt for aider: electric blue and warm amber over flat black.
+# Merge these keys into ~/.aider.conf.yml (install.sh --theme hyper-cobalt --activate --only aider does it with yq).
+dark-mode: true
+user-input-color: "#3D7DFF"
+assistant-output-color: "#F0F5FF"
+tool-output-color: "#707A90"
+tool-error-color: "#FF5160"
+tool-warning-color: "#FFB454"
+completion-menu-color: "#F0F5FF"
+completion-menu-bg-color: "#12161F"
+completion-menu-current-color: "#000000"
+completion-menu-current-bg-color: "#3D7DFF"
+code-theme: fruity

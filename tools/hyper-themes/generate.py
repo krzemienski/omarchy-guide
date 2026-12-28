@@ -11,6 +11,8 @@ Writes, under share/hyper-themes/:
   ghostty/themes/NAME, NAME-plain         Ghostty theme files
   omp/NAME.json                           Oh My Pi theme
   claude/NAME.json                        Claude Code theme
+  iterm2/NAME.json                        iTerm2 dynamic profile
+  terminal/NAME.terminal                  profile for the Terminal of macOS
   vscode/hyper-themes/ and hyper-themes.vsix   one extension, ten colour themes
 
 Usage: generate.py [--share DIR] [--check]
@@ -22,8 +24,10 @@ import argparse
 import functools
 import io
 import json
+import plistlib
 import sys
 import tomllib
+import uuid
 import zipfile
 import zlib
 from pathlib import Path
@@ -209,6 +213,46 @@ def kitty_conf(p: Palette) -> str:
            f"active_border_color {p.cursor}", f"active_tab_background {p.cursor}", ""]
     out += [f"color{i} {v}" for i, v in enumerate(a)]
     return "\n".join(out) + "\n"
+
+
+def iterm2_profile(p: Palette) -> dict:
+    """A dynamic profile: https://iterm2.com/documentation-dynamic-profiles.html. What it leaves out comes from the default one."""
+    def colour(value: str) -> dict:
+        r, g, b = (round(c / 255, 6) for c in parse_hex(value))
+        return {"Red Component": r, "Green Component": g, "Blue Component": b, "Alpha Component": 1, "Color Space": "sRGB"}
+    bg = p.c["background"]
+    profile = {"Name": p.title, "Guid": str(uuid.uuid5(uuid.NAMESPACE_URL, f"omarchy-guide/{p.name}")).upper(),
+               "Tags": ["Hyper themes"], "Use Separate Colors for Light and Dark Mode": False}
+    profile.update({f"Ansi {i} Color": colour(v) for i, v in enumerate(ansi(p))})
+    profile.update({"Background Color": colour(bg), "Foreground Color": colour(p.text), "Bold Color": colour(p.text),
+                    "Cursor Color": colour(p.cursor), "Cursor Text Color": colour(bg), "Selection Color": colour(p.c["selection"]),
+                    "Selected Text Color": colour(p.text), "Link Color": colour(p.c["cyan"])})
+    return {"Profiles": [profile]}
+
+
+def keyed_archive(name: str, values: dict) -> bytes:
+    """One Cocoa object the way NSKeyedArchiver writes it, which is how Terminal keeps colours and fonts."""
+    objects = ["$null", {**values, "$class": plistlib.UID(2)}, {"$classname": name, "$classes": [name, "NSObject"]}]
+    return plistlib.dumps({"$version": 100000, "$archiver": "NSKeyedArchiver", "$top": {"root": plistlib.UID(1)},
+                           "$objects": objects}, fmt=plistlib.FMT_BINARY, sort_keys=True)
+
+
+def terminal_profile(p: Palette) -> str:
+    def colour(value: str) -> bytes:
+        rgb = " ".join(f"{c / 255:.10g}" for c in parse_hex(value))
+        return keyed_archive("NSColor", {"NSRGB": rgb.encode() + b"\0", "NSColorSpace": 2})
+    font = keyed_archive("NSFont", {"NSName": plistlib.UID(3), "NSSize": 14.0, "NSfFlags": 16})
+    font_archive = plistlib.loads(font)
+    font_archive["$objects"].append("HackNFM-Regular")
+    names = ["Black", "Red", "Green", "Yellow", "Blue", "Magenta", "Cyan", "White"]
+    a = ansi(p)
+    profile = {"name": p.title, "type": "Window Settings", "ProfileCurrentVersion": 2.07, "FontAntialias": True,
+               "Font": plistlib.dumps(font_archive, fmt=plistlib.FMT_BINARY, sort_keys=True),
+               "BackgroundColor": colour(p.c["background"]), "TextColor": colour(p.text), "TextBoldColor": colour(p.text),
+               "CursorColor": colour(p.cursor), "SelectionColor": colour(p.c["selection"]), "UseBrightBold": False}
+    profile.update({f"ANSI{n}Color": colour(a[i]) for i, n in enumerate(names)})
+    profile.update({f"ANSIBright{n}Color": colour(a[8 + i]) for i, n in enumerate(names)})
+    return plistlib.dumps(profile, sort_keys=True).decode("utf-8")
 
 
 # ---- Oh My Pi -------------------------------------------------------------
@@ -504,6 +548,8 @@ def build_all(share: Path) -> dict[str, str | bytes]:
         files.update(build_omarchy(p, plain=True))
         files[f"ghostty/themes/{p.name}"] = ghostty_theme(p, animated=True)
         files[f"ghostty/themes/{p.name}-plain"] = ghostty_theme(p, animated=False)
+        files[f"iterm2/{p.name}.json"] = dump_json(iterm2_profile(p))
+        files[f"terminal/{p.name}.terminal"] = terminal_profile(p)
         files[f"omp/{p.name}.json"] = dump_json(omp_theme(p))
         files[f"claude/{p.name}.json"] = dump_json(claude_theme(p))
         files.update(build_previews(share, p))

@@ -9,10 +9,12 @@
 # The file has everything that is in FOLDER. Look through it for keys first, and send it only to yourself.
 set -euo pipefail
 shelf=$HOME/.local/share/agent-library
+hash_of() { if [[ $(uname -s) == Darwin ]]; then shasum -a 256; else sha256sum; fi; } # both write "HASH  -"
 die() { echo "agent-library: $*" >&2; exit 1; }
 
 case ${1:-} in
 pack)
+  [[ $(uname -s) != Darwin ]] || die "packing needs GNU tar and runs on Linux; a Mac can check and unpack"
   folder=$(realpath -- "${2:?name the folder}") out=$(realpath -m -- "${3:-$HOME/agent-library.tar.zst}")
   [[ -d $folder ]] || die "no folder $folder"
   umask 077; lists=$(mktemp -d); trap 'rm -f -- "$lists"/{links.tsv,marketplaces,plugins}; rmdir -- "$lists"' EXIT
@@ -54,12 +56,12 @@ unpack)
     [[ ! -e $HOME/$place && ! -L $HOME/$place ]] || continue # what is there stays
     mkdir -p "$(dirname "$HOME/$place")"; ln -s -- "$shelf/library/$inside" "$HOME/$place"; made=$((made + 1))
   done <"$shelf/links.tsv"
-  sha256sum <"$2" >"$shelf/from"
+  hash_of <"$2" >"$shelf/from"
   echo "    $made links made"
   ;;
 check)
   [[ -f $shelf/from ]] || exit 1
-  [[ ! -f ${2:-} || $(sha256sum <"$2") == "$(<"$shelf/from")" ]] || exit 1
+  [[ ! -f ${2:-} || $(hash_of <"$2") == "$(<"$shelf/from")" ]] || exit 1
   while IFS=$'\t' read -r place inside; do [[ -e $HOME/$place || -L $HOME/$place || ! -e $shelf/library/$inside ]] || exit 1; done <"$shelf/links.tsv"
   ;;
 *) sed -n '2,/^set /p' "$0" | sed -e '/^set /d' -e 's/^# \{0,1\}//'; exit 2 ;;

@@ -9,6 +9,8 @@ parts_dir=$here/setup/parts
 gate() { [[ -d /usr/share/omarchy && -d $HOME/.config/hypr ]] || die "this needs Omarchy 4, and one login to its desktop"; }
 prepare() { :; }
 not_here() { :; } # every part is for Omarchy
+for_here() { cat "$here/setup/files/$1"; } # the files are written for this system
+differs_here() { false; }
 sum() { sha256sum <"$1" | cut -c1-64; }
 fetch() { GIT_TERMINAL_PROMPT=0 timeout 600 git "$@"; } # git, but a connection that hangs ends
 

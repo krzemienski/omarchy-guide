@@ -59,4 +59,21 @@ is "menu bar: Stats kept the clocks while it ran" "$(sleep 5; pgrep -x Stats >/d
 /bin/bash share/hyper-themes/install-mac.sh --uninstall --only system; is "and back" "$? $(defaults read NSGlobalDomain AppleAccentColor)" "0 5"
 setup --yes --remove bar monitor; look >"$T/look2"; is "menu bar and colours: everything is back" "$code $(diff "$T/look" "$T/look2")" "0 "
 
+# Themes: Terminal imports the profile for real, once, and gives its earlier default back.
+mkdir -p ~/.codex ~/.config/opencode; T1=$(defaults read com.apple.Terminal "Default Window Settings" 2>/dev/null)
+profiles() { defaults export com.apple.Terminal - | plutil -extract "Window Settings" xml1 -o - - | grep -cE '<key>Hyper [A-Z][a-z]+( [0-9]+)?</key>'; }
+setup --yes themes --plain; is "themes: nothing failed" "$code $(results FAILED)" "0 "
+is "themes: Terminal has the profile once, as its default" "$(profiles) $(defaults read com.apple.Terminal "Default Window Settings")" "1 Hyper Black"
+setup --check themes; is "themes: a check is content" "$code" 0
+setup --yes themes; is "themes: no second profile" "$(profiles)" 1
+setup --yes --remove themes; is "themes: the earlier profile and accent are back" "$code $(defaults read com.apple.Terminal "Default Window Settings" 2>/dev/null) $(defaults read NSGlobalDomain AppleAccentColor)" "0 $T1 5"
+
+# The router's key, in a keychain of its own.
+chain=$T/test.keychain-db; security create-keychain -p test "$chain"; security unlock-keychain -p test "$chain"
+security list-keychains -d user -s "$chain" $(security list-keychains -d user | tr -d '"')
+security add-generic-password -U -a router.example -s omniroute -w not-a-real-key "$chain"
+is "agents: the key comes from the keychain" "$(/bin/bash setup/files/mac/router-key lookup service omniroute host router.example)" not-a-real-key
+is "agents: no key, no answer" "$(/bin/bash setup/files/mac/router-key lookup service omniroute host other.example 2>/dev/null; echo $?)" 44
+security delete-keychain "$chain"
+
 echo "passed: $passed, failed: $failed"; ((failed == 0))

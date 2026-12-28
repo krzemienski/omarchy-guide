@@ -1,0 +1,13 @@
+# hyper-mono for aider: white and silver over flat black.
+# Merge these keys into ~/.aider.conf.yml (install.sh --theme hyper-mono --activate --only aider does it with yq).
+dark-mode: true
+user-input-color: "#F5F5F5"
+assistant-output-color: "#FFFFFF"
+tool-output-color: "#777A80"
+tool-error-color: "#E8686A"
+tool-warning-color: "#D99A6C"
+completion-menu-color: "#FFFFFF"
+completion-menu-bg-color: "#18191B"
+completion-menu-current-color: "#000000"
+completion-menu-current-bg-color: "#F5F5F5"
+code-theme: fruity

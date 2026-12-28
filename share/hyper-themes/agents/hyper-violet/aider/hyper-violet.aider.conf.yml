@@ -1,0 +1,13 @@
+# hyper-violet for aider: electric violet and cyan over flat black.
+# Merge these keys into ~/.aider.conf.yml (install.sh --theme hyper-violet --activate --only aider does it with yq).
+dark-mode: true
+user-input-color: "#9D6BFF"
+assistant-output-color: "#F6F2FF"
+tool-output-color: "#787189"
+tool-error-color: "#FF4770"
+tool-warning-color: "#FF9255"
+completion-menu-color: "#F6F2FF"
+completion-menu-bg-color: "#17141F"
+completion-menu-current-color: "#000000"
+completion-menu-current-bg-color: "#9D6BFF"
+code-theme: fruity

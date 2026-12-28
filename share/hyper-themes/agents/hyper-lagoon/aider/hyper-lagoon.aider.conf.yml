@@ -1,0 +1,13 @@
+# hyper-lagoon for aider: deep-sea teal and coral over flat black.
+# Merge these keys into ~/.aider.conf.yml (install.sh --theme hyper-lagoon --activate --only aider does it with yq).
+dark-mode: true
+user-input-color: "#17E9C4"
+assistant-output-color: "#EEFFFB"
+tool-output-color: "#677E77"
+tool-error-color: "#FF5D5D"
+tool-warning-color: "#FF9466"
+completion-menu-color: "#EEFFFB"
+completion-menu-bg-color: "#111B19"
+completion-menu-current-color: "#000000"
+completion-menu-current-bg-color: "#17E9C4"
+code-theme: fruity

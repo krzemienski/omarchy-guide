@@ -1,0 +1,26 @@
+{
+  "name": "hyper-gold",
+  "type": "custom",
+  "Background": "#000000",
+  "Foreground": "#FFF9E8",
+  "LightBlue": "#A3BDFF",
+  "AccentBlue": "#6C93F2",
+  "AccentPurple": "#FFC629",
+  "AccentCyan": "#4DBBA6",
+  "AccentGreen": "#8FC24A",
+  "AccentYellow": "#F2C230",
+  "AccentRed": "#FF5A47",
+  "Comment": "#827A66",
+  "Gray": "#80775F",
+  "DarkGray": "#413e37",
+  "DiffAdded": "#151d0b",
+  "DiffRemoved": "#260e0b",
+  "GradientColors": [
+    "#FFC629",
+    "#F0924A"
+  ],
+  "border": {
+    "default": "#413e37",
+    "focused": "#FFC629"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "name": "hyper-violet",
+  "type": "custom",
+  "Background": "#000000",
+  "Foreground": "#F6F2FF",
+  "LightBlue": "#98ABFF",
+  "AccentBlue": "#5C7CFF",
+  "AccentPurple": "#9D6BFF",
+  "AccentCyan": "#22C3E6",
+  "AccentGreen": "#38CC8A",
+  "AccentYellow": "#E8C547",
+  "AccentRed": "#FF4770",
+  "Comment": "#7B768E",
+  "Gray": "#787189",
+  "DarkGray": "#3e3c43",
+  "DiffAdded": "#081f15",
+  "DiffRemoved": "#260b11",
+  "GradientColors": [
+    "#9D6BFF",
+    "#FF9255"
+  ],
+  "border": {
+    "default": "#3e3c43",
+    "focused": "#9D6BFF"
+  }
+}

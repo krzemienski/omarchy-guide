@@ -135,5 +135,30 @@ class AllThemes(unittest.TestCase):
                 self.assertNotIn("/home/", content, rel)
 
 
+class MacTerminalTest(unittest.TestCase):
+    def setUp(self):
+        self.palettes = g.load_palettes(g.SHARE)
+
+    def test_iterm2_profiles_have_their_own_fixed_ids_and_the_palette(self):
+        profiles = [g.iterm2_profile(p)["Profiles"][0] for p in self.palettes]
+        self.assertEqual(len({x["Guid"] for x in profiles}), 10)
+        self.assertEqual(profiles[0]["Guid"], g.iterm2_profile(self.palettes[0])["Profiles"][0]["Guid"])
+        for p, x in zip(self.palettes, profiles):
+            back = [g.to_hex(round(x[f"Ansi {i} Color"][f"{c} Component"] * 255) for c in ("Red", "Green", "Blue")).upper() for i in range(16)]
+            self.assertEqual(back, g.ansi(p))
+
+    def test_terminal_profiles_hold_colours_and_a_font_as_cocoa_archives(self):
+        import plistlib
+        for p in self.palettes:
+            profile = plistlib.loads(g.terminal_profile(p).encode())
+            self.assertEqual((profile["name"], profile["type"]), (p.title, "Window Settings"))
+            red = plistlib.loads(profile["ANSIRedColor"])
+            values = red["$objects"][red["$top"]["root"]]
+            self.assertTrue(values["NSRGB"].endswith(b"\0"))
+            self.assertEqual(g.to_hex(round(float(v) * 255) for v in values["NSRGB"][:-1].split()).upper(), p.c["red"])
+            self.assertEqual(red["$objects"][values["$class"]]["$classname"], "NSColor")
+            font = plistlib.loads(profile["Font"])
+            self.assertEqual(font["$objects"][font["$objects"][1]["NSName"]], "HackNFM-Regular")
+
 if __name__ == "__main__":
     unittest.main()

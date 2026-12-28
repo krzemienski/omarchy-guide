@@ -6,6 +6,7 @@
 #   --theme NAME|all   hyper-black, hyper-ember, hyper-phosphor, hyper-violet, hyper-cobalt, hyper-gold,
 #                      hyper-crimson, hyper-ice, hyper-mono, hyper-lagoon (default: all)
 #   --only LIST        comma list of omarchy,ghostty,omp,claude,vscode (default: whatever is installed here)
+#   --with LIST        these parts as well as the default ones
 #   --animated         the animated themes: video loops and the Ghostty shader (default)
 #   --plain            the plain themes: stills only, no video; both flags install both
 #   --activate         also switch to the theme, one theme and one of --animated/--plain only.
@@ -32,7 +33,7 @@ esac
 ALL_THEMES="hyper-black hyper-ember hyper-phosphor hyper-violet hyper-cobalt hyper-gold hyper-crimson hyper-ice hyper-mono hyper-lagoon"
 NAMED_COMPONENTS=""
 if [ "$PLATFORM" = mac ]; then
-  ALL_COMPONENTS="ghostty omp claude vscode wallpaper"
+  ALL_COMPONENTS="ghostty kitty iterm2 terminal omp claude vscode opencode codex qwen hermes aider wallpaper"
   NAMED_COMPONENTS="system" # changes macOS itself, so only when it is named
 else
   ALL_COMPONENTS="omarchy ghostty omp claude vscode"
@@ -40,6 +41,7 @@ fi
 
 THEME_ARG=all
 ONLY=""
+WITH=""
 ANIMATED=0
 PLAIN=0
 ACTIVATE=0
@@ -59,7 +61,8 @@ usage() {
   sed -n '2,/^$/p' "$0" | sed -e '/^$/d' -e 's/^# \{0,1\}//'
   if [ "$PLATFORM" = mac ]; then
     echo
-    echo "On a Mac the parts are ghostty, omp, claude, vscode and wallpaper (the still as the desktop picture)."
+    echo "On a Mac the parts are the terminals ghostty, kitty, iterm2 and terminal; the agents omp, claude, opencode,"
+    echo "codex, qwen, hermes and aider; vscode; and wallpaper (the still as the desktop picture)."
     echo "  Only when named with --only: system (dark mode, accent, highlight and folder colours of macOS)."
     echo "  --live-wallpaper   also build and install the Swift player that plays a loop as the desktop"
     echo "                     picture; it is never part of the default and is not started for you"
@@ -100,6 +103,11 @@ while [ $# -gt 0 ]; do
   --only)
     [ $# -ge 2 ] || die "--only needs a list"
     ONLY=$2
+    shift
+    ;;
+  --with)
+    [ $# -ge 2 ] || die "--with needs a list"
+    WITH=$2
     shift
     ;;
   --animated) ANIMATED=1 ;;
@@ -208,6 +216,8 @@ find_code() {
   return 1
 }
 
+[ "$PLATFORM" != mac ] || . "$HERE/mac/terminals.sh"
+
 component_present() {
   case "$1" in
   omarchy) [ -d "$HOME/.config/omarchy" ] || have omarchy ;;
@@ -218,7 +228,7 @@ component_present() {
   claude) have claude || [ -d "$CLAUDE_DIR" ] ;;
   vscode) find_code ;;
   wallpaper) return 0 ;;
-  *) return 1 ;;
+  *) [ "$PLATFORM" = mac ] && mac_present "$1" ;;
   esac
 }
 
@@ -238,6 +248,10 @@ else
     fi
   done
 fi
+for c in $(echo "$WITH" | tr ',' ' '); do
+  in_list "$c" "$ALL_COMPONENTS $NAMED_COMPONENTS" || die "unknown part: $c (one of: $ALL_COMPONENTS${NAMED_COMPONENTS:+ $NAMED_COMPONENTS})"
+  in_list "$c" "$COMPONENTS" || COMPONENTS="$COMPONENTS $c"
+done
 if [ $UNINSTALL -eq 1 ] && [ -z "$ONLY" ]; then # what was switched by name is put back without it
   for c in $NAMED_COMPONENTS; do [ -f "$STATE_DIR/active.$c" ] && COMPONENTS="$COMPONENTS $c"; done
 fi
@@ -734,7 +748,19 @@ ghostty_activate() { # variant
   f=$TMP/state.ghostty
   printf 'file=%s\nprior=%s\nhad=%s\nvalue=%s\n' "$file" "$prior" "$had" "$variant" >"$f"
   state_put ghostty "$f"
+  ghostty_reload
   say ghostty "theme = $variant in $(tilde "$file")"
+}
+
+ghostty_reload() { # open windows take the new theme over. Before 1.2 the signal would end Ghostty; on Omarchy, Omarchy does it.
+  local g version
+  [ "$PLATFORM" = mac ] || return 0
+  g=$(command -v ghostty) || g=$APPS/Ghostty.app/Contents/MacOS/ghostty
+  version=$("$g" +version 2>/dev/null | sed -n 's/^Ghostty \([0-9]*\)\.\([0-9]*\).*/\1 \2/p' | head -n 1)
+  set -- $version
+  [ $# -eq 2 ] || return 0
+  if [ "$1" -gt 1 ] || { [ "$1" -eq 1 ] && [ "$2" -ge 2 ]; }; then pkill -USR2 -x ghostty 2>/dev/null; fi
+  return 0
 }
 
 ghostty_restore() { # variants
@@ -773,6 +799,7 @@ ghostty_restore() { # variants
     return 1
   }
   state_drop ghostty
+  ghostty_reload
   say ghostty "theme setting put back${prior:+ to $prior} in $(tilde "$file")"
 }
 
@@ -1261,6 +1288,8 @@ live_remove() { # theme
 echo "Hyper themes: $PLATFORM, themes: $THEMES, kinds: $VARIANT_KINDS$([ $DRY -eq 1 ] && echo ', dry run')"
 echo "  parts:$COMPONENTS"
 
+AGENT_LIST="" # those of agents/ go in one call for each theme
+for c in ${AGENTS:-}; do in_list "$c" "$COMPONENTS" && AGENT_LIST="$AGENT_LIST${AGENT_LIST:+,}$c"; done
 LABELS=""
 for t in $THEMES; do LABELS="$LABELS$(vscode_label "$t")
 "; done
@@ -1279,6 +1308,8 @@ if [ $UNINSTALL -eq 1 ]; then
     vscode) vscode_restore "$LABELS" ;;
     wallpaper) for t in $THEMES; do wallpaper_restore "$t"; done ;;
     system) system_restore "$THEMES" ;;
+    kitty) kitty_restore "$THEMES" ;;
+    terminal) terminal_restore "$LABELS" ;;
     esac
   done
   for t in $THEMES; do
@@ -1288,10 +1319,13 @@ if [ $UNINSTALL -eq 1 ]; then
       ghostty) ghostty_theme_remove "$t" "$t"; ghostty_theme_remove "$t" "$t-plain" ;;
       omp) remove_file omp "$OMP_DIR/themes/$t.json" ;;
       claude) [ $CLAUDE_KEEP -eq 1 ] || remove_file claude "$CLAUDE_DIR/themes/$t.json" ;;
+      kitty) remove_file kitty "$KITTY_DIR/themes/$t.conf" ;;
+      iterm2) remove_file iterm2 "$ITERM_DIR/hyper-themes-$t.json" ;;
       wallpaper) wallpaper_remove "$t"; live_remove "$t" ;;
       esac
     done
   done
+  [ -z "$AGENT_LIST" ] || for t in $THEMES; do agent_kit "$AGENT_LIST" "$t" --uninstall --activate; done
   if in_list vscode "$COMPONENTS"; then
     if [ "$THEME_ARG" = all ]; then
       vscode_remove
@@ -1324,6 +1358,7 @@ else
       case $c in
       omp) omp_install "$t" ;;
       claude) claude_install "$t" ;;
+      kitty | iterm2) ${c}_install "$t" ;;
       wallpaper)
         wallpaper_install "$t"
         [ $LIVE -eq 1 ] && live_install "$t"
@@ -1331,8 +1366,11 @@ else
       esac
     done
   done
+  l=$(echo ",$AGENT_LIST," | sed -e 's/,aider,/,/' -e 's/^,//' -e 's/,$//') # aider has no file of its own, only settings
+  [ -z "$l" ] || for t in $THEMES; do agent_kit "$l" "$t"; done
   if [ $ACTIVATE -eq 1 ]; then
     t=$THEMES
+    [ -z "$AGENT_LIST" ] || agent_kit "$AGENT_LIST" "$t" --activate
     v=$(variants_of "$t")
     for c in $COMPONENTS; do
       case $c in
@@ -1343,6 +1381,7 @@ else
       vscode) vscode_activate "$t" ;;
       wallpaper) wallpaper_activate "$t" ;;
       system) system_activate "$t" ;;
+      kitty | iterm2 | terminal) ${c}_activate "$t" ;;
       esac
     done
   else

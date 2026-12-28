@@ -1,0 +1,26 @@
+{
+  "name": "hyper-ice",
+  "type": "custom",
+  "Background": "#000000",
+  "Foreground": "#F2FCFF",
+  "LightBlue": "#A3C9FF",
+  "AccentBlue": "#6AA5FF",
+  "AccentPurple": "#6FE3FF",
+  "AccentCyan": "#55CFEE",
+  "AccentGreen": "#5CD3A4",
+  "AccentYellow": "#E6D07A",
+  "AccentRed": "#FF6476",
+  "Comment": "#6E808A",
+  "Gray": "#6B7E88",
+  "DarkGray": "#3b4043",
+  "DiffAdded": "#0e2019",
+  "DiffRemoved": "#260f12",
+  "GradientColors": [
+    "#6FE3FF",
+    "#FFA572"
+  ],
+  "border": {
+    "default": "#3b4043",
+    "focused": "#6FE3FF"
+  }
+}

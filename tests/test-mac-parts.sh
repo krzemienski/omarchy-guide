@@ -5,7 +5,7 @@
 set -uo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd); cd "$repo" || exit 1
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
-export SETUP_OS=mac; unset XDG_STATE_HOME XDG_CONFIG_HOME
+export SETUP_OS=mac; for x in $(env | sed -n "s/^\(XDG_[A-Z_]*\)=.*/\1/p"); do unset "$x"; done # they lead out of a throwaway home
 python=""; for p in /usr/bin/python3 /opt/homebrew/bin/python3; do [[ ! -x $p ]] || { python=$p; break; }; done
 [[ $python ]] || { echo "this needs python3" >&2; exit 2; }
 hash -p "$python" python3
@@ -18,7 +18,7 @@ real() { /bin/bash "$repo/setup.sh" "$@" </dev/null >"$T/out" 2>&1; code=$?; }
 swap() { cat "$T/swap" >"$1"; }
 stub() { printf '#!/bin/sh\n%s\n' "$2" >"$T/stubs/$1"; chmod +x "$T/stubs/$1"; } # NAME SCRIPT
 begin() { # a home, and the commands of a Mac
-  T=$W/$1; mkdir -p "$T/stubs" "$T/apps" "$T/home"; export HOME=$T/home SETUP_APPS=$T/apps GIT_CONFIG_GLOBAL=$T/home/.gitconfig PATH=$T/stubs:$PATH
+  T=$W/$1; mkdir -p "$T/stubs" "$T/apps" "$T/home"; export HOME=$T/home SETUP_APPS=$T/apps SETUP_SYSTEM_APPS=$T/apps GIT_CONFIG_GLOBAL=$T/home/.gitconfig PATH=$T/stubs:$PATH
   mkdir -p "$HOME/.config/omarchy-setup"
   stub uname '[ "$1" = -m ] && echo arm64 || echo Darwin'
   stub sw_vers 'echo 27.3.1'
@@ -30,7 +30,31 @@ case "$*" in
 *"dark mode to true"*) defaults write NSGlobalDomain AppleInterfaceStyle -string Dark ;;
 *"dark mode to false"*) defaults delete NSGlobalDomain AppleInterfaceStyle ;;
 esac'
-  for f in open killall launchctl security; do stub $f "echo \"$f \$*\" >>\"\$HOME/ran.log\""; done
+  # Programs of this machine that a test must never reach.
+  for f in claude opencode codex qwen hermes aider kitty; do stub $f 'exit 1'; done
+  cat >"$T/stubs/omp" <<'S'
+#!/bin/sh
+f=$HOME/omp.json; [ -s "$f" ] || echo '{}' >"$f"
+case "$1 $2" in
+"config list") if [ "$4$3" = --json--scope=global ]; then cat "$f"; else jq -r 'to_entries[] | "  \(.key) = \(.value.value) (string)"' "$f"; fi ;;
+"config set") jq --arg k "$3" --arg v "$4" '.[$k] = {value: ($v | try fromjson catch $v)}' "$f" >"$f.n" && mv "$f.n" "$f" ;;
+"config reset") jq --arg k "$3" 'del(.[$k])' "$f" >"$f.n" && mv "$f.n" "$f" ;;
+esac
+S
+  cat >"$T/stubs/code" <<'S'
+#!/bin/sh
+l=$HOME/code-extensions
+case "$1 $2" in
+"--list-extensions --show-versions") cat "$l" 2>/dev/null ;;
+--list-extensions*) sed 's/@.*//' "$l" 2>/dev/null ;;
+--install-extension*) echo "local.hyper-themes@$(sed -n 's/.*"version": "\(.*\)".*/\1/p' "$(dirname "$2")/hyper-themes/package.json")" >"$l" ;;
+--uninstall-extension*) rm "$l" ;;
+esac
+S
+  chmod +x "$T/stubs/omp" "$T/stubs/code"
+  stub npm 'exit 0'
+  stub ghostty 'echo "Ghostty ${GHOSTTY:-1.4.0}"'
+  for f in open killall pkill launchctl security; do stub $f "echo \"$f \$*\" >>\"\$HOME/ran.log\""; done
 }
 clone_there() { # REPOSITORY DEST: as if it had been cloned
   git init -q "$HOME/$2"; git -C "$HOME/$2" remote add origin "https://github.com/$1.git"
@@ -137,13 +161,88 @@ test_system() {
   stub osascript 'exit 1'; on hyper-gold; is "without the permission for dark mode it says where to give it" "$code $(said 'Privacy & Security, Automation')" "1 1"
 }
 
+test_themes() {
+  local g=$HOME/.config/ghostty/config k=$HOME/.config/kitty/kitty.conf t=com.apple.Terminal codex=$HOME/.codex/config.toml qwen=$HOME/.qwen/settings.json n
+  mkdir -p "$T/apps/iTerm.app" "$T/apps/Terminal.app" "$HOME/.config/kitty" "$HOME/.config/ghostty" "$HOME/.codex" "$HOME/.qwen"
+  cat >"$T/import.py" <<'P'
+import os, plistlib, sys
+f = os.path.expanduser("~/Library/Preferences/com.apple.Terminal.plist")
+d, p = plistlib.load(open(f, "rb")), plistlib.load(open(sys.argv[1], "rb"))
+d["Window Settings"][p["name"]] = p
+plistlib.dump(d, open(f, "wb"))
+P
+  stub open "echo \"open \$*\" >>\"\$HOME/ran.log\"; case \"\$1\" in *.terminal) $python -I -S $T/import.py \"\$1\" ;; esac"
+  "$python" -I -c 'import plistlib,sys; sys.stdout.buffer.write(plistlib.dumps({"Default Window Settings": "Basic", "Window Settings": {"Basic": {"name": "Basic"}}}))' | defaults import $t -
+  echo 'font_size 12' >"$k"; echo 'theme = Nord' >"$g"; echo '{"model":"x","ui":{"mine":1}}' >"$qwen"; printf '[tui]\ntheme = "mine"\n' >"$codex"
+  state_of() { cat "$k" "$g" "$codex"; jq -cS . "$qwen"; defaults export $t -; global; }
+  state_of >"$T/before"
+  real --yes themes --plain; is "themes" "$code $(count FAILED)" "0 0"; [[ $code == 0 ]] || cat "$T/out"
+  is "every terminal is in the theme" "$(tail -n 1 "$k"); $(cat "$g"); $(defaults read $t "Default Window Settings"); $(find "$HOME/Library/Application Support/iTerm2/DynamicProfiles" -name '*.json' | grep -c .)" "include themes/hyper-black.conf; theme = hyper-black-plain; Hyper Black; 10"
+  is "and every agent" "$(sed -n 2p "$codex") $(jq -r .ui.theme "$qwen") $(find "$HOME/.codex/themes" -type f | grep -c .)" "theme = \"hyper-black\" $HOME/.qwen/themes/hyper-black.json 10"
+  is "open terminals are told" "$(grep -c 'pkill -USR2 -x ghostty' "$HOME/ran.log") $(grep -c 'pkill -USR1 -x kitty' "$HOME/ran.log")" "1 1"
+  real --check themes; is "a check is content" "$code" 0
+  real --yes themes; is "a second run opens no second profile" "$(grep -c '\.terminal' "$HOME/ran.log") $(count 'done')" "1 0"
+  real --yes themes --theme hyper-ice; is "another theme" "$code $(defaults read $t "Default Window Settings") $(sed -n 2p "$codex")" '0 Hyper Ice theme = "hyper-ice"'
+  sed 's/hyper-ice/mine-now/' "$codex" >"$T/swap"; swap "$codex"
+  real --yes themes; is "a theme that you chose since, in one agent, stays" "$(sed -n 2p "$codex")" 'theme = "mine-now"'
+  sed 's/mine-now/hyper-ice/' "$codex" >"$T/swap"; swap "$codex"
+  real --yes --remove themes; [[ $code == 0 ]] || cat "$T/out"
+  is "removing brings back what was there before the first theme" "$code $(state_of | diff - "$T/before" && echo same)" "0 same"
+  is "and leaves no file" "$(find "$HOME" -name '*hyper-*' -type f ! -name '*backup*' ! -path '*/.local/state/*')" ""
+  n=$(grep -c USR2 "$HOME/ran.log"); GHOSTTY=1.1.3 theme --theme hyper-gold --only ghostty --activate; is "an old Ghostty, which the signal would end, gets none" "$(grep -c USR2 "$HOME/ran.log")" "$n"
+}
+
+test_agents() {
+  local key=not-a-real-key settings=$HOME/.claude/settings.json models=$HOME/.omp/agent/models.yml
+  echo "OMNIROUTE_URL='https://router.example:8443/x'" >"$HOME/.config/omarchy-setup/private.conf"
+  cat >"$T/stubs/security" <<S
+#!/bin/sh
+echo "security \$*" >>"\$HOME/ran.log"
+[ "\$*" = "find-generic-password -s omniroute -a router.example -w" ] && [ -f "$T/keychain" ] && cat "$T/keychain"
+S
+  cat >"$T/stubs/claude" <<'S'
+#!/bin/sh
+p=$HOME/.claude/plugins; s=$HOME/.claude/settings.json; mkdir -p "$p"
+put() { [ -s "$1" ] || echo '{}' >"$1"; jq --arg x "$3" "$2" "$1" >"$1.n" && mv "$1.n" "$1"; }
+case "$2 $3" in
+"install --scope") put "$p/installed_plugins.json" '.plugins[$x] = 1' "$5"; put "$s" '.enabledPlugins[$x] = true' "$5" ;;
+"uninstall --scope") put "$p/installed_plugins.json" 'del(.plugins[$x])' "$5"; put "$s" 'del(.enabledPlugins[$x]) | if .enabledPlugins == {} then del(.enabledPlugins) else . end' "$5" ;;
+"marketplace add") put "$p/known_marketplaces.json" '.[$x] = 1' claude-plugins-official ;;
+"marketplace remove") put "$p/known_marketplaces.json" 'del(.[$x])' "$4" ;;
+esac
+S
+  mkdir -p "$HOME/.claude"; echo '{"theme":"dark","env":{"MINE":"1"}}' >"$settings"
+  real --yes agents; is "without the key one step fails, and says how to store it" "$code $(count FAILED) $(said 'security add-generic-password -U -a router.example -s omniroute -w$')" "1 1 1"
+  echo $key >"$T/keychain"; real --yes agents; is "with the key all is well" "$code $(count FAILED)" "0 0"; [[ $code == 0 ]] || cat "$T/out"
+  is "Claude Code gets the key" "$(sh -c "$(jq -r .apiKeyHelper "$settings")")" $key
+  is "Oh My Pi gets the key" "$(sh -c "$(grep apiKey "$models" | cut -d"'" -f2 | tr -d '!')")" $key
+  is "OpenCode gets the key" "$(jq -r '.identities.omniroute.command | @sh' "$HOME/.config/opencode/opencode.json" | sh)" $key
+  stub curl 'while [ $# -gt 0 ]; do case $1 in --header) cat "${2#@}" ;; http*) echo "$1" ;; esac; shift; done'
+  is "omniroute asks the router with the key" "$(/bin/bash "$HOME/.local/bin/omniroute" models | paste -sd' ' -)" "Authorization: Bearer $key https://router.example:8443/x/v1/models"
+  is "the key is in no file and in no command" "$(grep -rlF $key "$HOME")" ""
+  is "local models have the names for Apple's chips" "$(jq -r '.modelPresets.value.local.modelRoles.default // empty' "$HOME/omp.json") $(grep -c 'q4_K_M' "$HOME/.config/opencode/opencode.json")" "ollama/gemma4:12b-mlx 0"
+  real --check agents; is "a check is content" "$code" 0
+  real --yes --remove agents; is "removing gives Claude Code your settings back" "$code $(jq -cS . "$settings") $([[ -e $models || -e $HOME/.local/bin/omniroute ]] && echo left)" '0 {"env":{"MINE":"1"},"theme":"dark"} '
+}
+
+test_library() { # your own skills, packed on Linux
+  local sum; mkdir -p "$HOME/.local/share/my-skills/one" "$HOME/.claude/skills"; echo hello >"$HOME/.local/share/my-skills/one/SKILL.md"; ln -s "$HOME/.local/share/my-skills/one" "$HOME/.claude/skills/one"
+  if tar --version 2>/dev/null | grep -q GNU && command -v zstd >/dev/null; then
+    rm "$T/stubs/uname"; tools/agent-library.sh pack "$HOME/.local/share/my-skills" "$T/lib.tar.zst" >/dev/null; sum=$(sha256sum <"$T/lib.tar.zst")
+    rm -r "$HOME/.claude/skills"; stub uname 'echo Darwin'
+    tools/agent-library.sh unpack "$T/lib.tar.zst" >/dev/null; is "unpacked on a Mac, with the record in today's form" "$(cat "$HOME/.claude/skills/one/SKILL.md") $(cat "$HOME/.local/share/agent-library/from")" "hello $sum"
+    tools/agent-library.sh check "$T/lib.tar.zst"; is "and a check is content" "$?" 0
+  fi
+  stub uname 'echo Darwin'; is "a Mac does not pack" "$(tools/agent-library.sh pack x 2>&1 | grep -c 'runs on Linux')" 1
+}
+
 parts=("$@"); ((${#parts[@]})) || while IFS= read -r p; do parts+=("$p"); done < <(declare -F | sed -n 's/^declare -f test_//p')
 for p in "${parts[@]}"; do
-  (begin "$p"; "test_$p"; echo "$passed $failed" >"$W/$p.result") >"$W/$p.log" 2>&1 &
+  (begin "$p"; "test_$p"; echo "$passed $failed $SECONDS" >"$W/$p.result") >"$W/$p.log" 2>&1 &
 done
 wait
 for p in "${parts[@]}"; do
   sed "s/^/$p: /" "$W/$p.log"
-  if read -r a b 2>/dev/null <"$W/$p.result"; then passed=$((passed + a)) failed=$((failed + b)); else echo "$p: stopped before its end"; failed=$((failed + 1)); fi
+  if read -r a b c 2>/dev/null <"$W/$p.result"; then passed=$((passed + a)) failed=$((failed + b)); echo "$p: $a passed, $b failed, ${c}s"; else echo "$p: stopped before its end"; failed=$((failed + 1)); fi
 done
 echo "passed: $passed, failed: $failed"; ((failed == 0))

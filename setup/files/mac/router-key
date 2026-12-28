@@ -1,0 +1,5 @@
+#!/bin/bash
+# The key of your router, from the login keychain. It takes the words that the agents' settings on Linux use:
+#   router-key lookup service omniroute host HOST
+[[ $# == 5 && "$1 $2 $4" == "lookup service host" ]] || { echo "usage: router-key lookup service NAME host HOST" >&2; exit 2; }
+exec security find-generic-password -s "$3" -a "$5" -w

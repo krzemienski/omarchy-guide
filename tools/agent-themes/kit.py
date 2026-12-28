@@ -13,6 +13,8 @@ outside it:
     globals and diff backgrounds from templates/overlays/codex.json.tpl.
 
 Entry point: the `build` script next to this file ([--colors FILE] [--out DIR]).
+With --family it makes the files of the other nine Hyper themes instead, for the agents that
+tools/hyper-themes/generate.py does not cover, in share/hyper-themes/agents/NAME/AGENT/.
 Rerunning with the same inputs writes byte-identical files.
 """
 
@@ -27,6 +29,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 import zipfile
 import zlib
 from pathlib import Path
@@ -47,6 +50,8 @@ RENDERER = OMARCHY_PATH / "bin" / "omarchy-theme-set-templates"
 OVERLAY_PREFIX = "hyper-black-kit-overlay-"
 # The agent folders this script owns in the output dir. Each is rewritten whole.
 AGENT_DIRS = ("omp", "pi", "claude", "opencode", "gemini", "qwen", "hermes", "codex", "aider", "vscode")
+FAMILY = GUIDE / "share" / "hyper-themes"
+FAMILY_AGENTS = ("opencode", "codex", "qwen", "hermes", "aider")
 HEX6 = re.compile(r"^#[0-9A-Fa-f]{6}$")
 HERMES_COLOR = re.compile(r'^  ([a-z_]{1,64}): "(#[0-9A-Fa-f]{6})"$')
 # syntect (Codex, bat) accepts only these fontStyle words and rejects the whole theme on any other.
@@ -343,6 +348,45 @@ def assemble(outputs: dict[str, str]) -> dict[str, FileMap]:
     }
 
 
+def rename(text: str, name: str, title: str, about: str) -> str:
+    """The templates speak of hyper-black; make the text speak of another theme of the family."""
+    text = re.sub(r"(?m)^description: .*$", f"description: {title}, {about[0].lower()}{about[1:]}", text)
+    text = re.sub(r"(?m)^# hyper-black for aider: .*$", f"# {name} for aider: {about[0].lower()}{about[1:]}.", text)
+    text = text.replace("(install.sh --activate --only aider does it with yq)", f"(install.sh --theme {name} --activate --only aider does it with yq)")
+    return text.replace(THEME, name)
+
+
+def build_family(share: Path) -> dict[Path, str]:
+    """Every file of the nine other themes, by path under share/hyper-themes."""
+    files: dict[Path, str] = {}
+    for palette in sorted((share / "palettes").glob("*.toml")):
+        data = tomllib.loads(palette.read_text(encoding="utf-8"))
+        name = data["name"]
+        if name == THEME:
+            continue
+        kit = assemble(render(share / "omarchy" / name / "colors.toml"))
+        for agent in FAMILY_AGENTS:
+            for rel, content in kit[agent].items():
+                text = content.decode("utf-8") if isinstance(content, bytes) else content
+                files[Path("agents") / name / agent / rel.replace(THEME, name)] = rename(text, name, data["title"], data["about"])
+    return files
+
+
+def write_family(share: Path, check: bool) -> int:
+    files = build_family(share)
+    stale = [rel for rel, text in files.items() if not (share / rel).is_file() or (share / rel).read_text(encoding="utf-8") != text]
+    if check:
+        for rel in stale:
+            print("differs:", rel)
+        print(f"{len(files)} files checked, {len(stale)} differ")
+        return 1 if stale else 0
+    for rel in stale:
+        (share / rel).parent.mkdir(parents=True, exist_ok=True)
+        (share / rel).write_text(files[rel], encoding="utf-8")
+    print(f"{len(files)} files, {len(stale)} written")
+    return 0
+
+
 def write(out: Path, files: dict[str, FileMap]) -> list[Path]:
     """Replace each agent folder under out with its files; nothing else in out is touched."""
     out.mkdir(parents=True, exist_ok=True)
@@ -368,7 +412,15 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="build", description="Build the hyper-black agent theme kit.")
     parser.add_argument("--colors", type=Path, default=DEFAULT_COLORS, help="palette (default: %(default)s)")
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="kit folder (default: %(default)s)")
+    parser.add_argument("--family", action="store_true", help="the other nine themes, in share/hyper-themes/agents")
+    parser.add_argument("--check", action="store_true", help="with --family: write nothing, fail when a file differs")
     args = parser.parse_args(argv)
+    if args.family:
+        try:
+            return write_family(FAMILY, args.check)
+        except (BuildError, OSError) as exc:
+            print(f"build: {exc}", file=sys.stderr)
+            return 1
     if not args.colors.is_file():
         print(f"build: no such palette: {args.colors}", file=sys.stderr)
         return 2

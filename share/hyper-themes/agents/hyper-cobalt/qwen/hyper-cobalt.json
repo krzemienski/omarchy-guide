@@ -1,0 +1,26 @@
+{
+  "name": "hyper-cobalt",
+  "type": "custom",
+  "Background": "#000000",
+  "Foreground": "#F0F5FF",
+  "LightBlue": "#97BBFF",
+  "AccentBlue": "#5A8FFF",
+  "AccentPurple": "#3D7DFF",
+  "AccentCyan": "#36C5E8",
+  "AccentGreen": "#3FCB86",
+  "AccentYellow": "#EBC04A",
+  "AccentRed": "#FF5160",
+  "Comment": "#747D92",
+  "Gray": "#707A90",
+  "DarkGray": "#3b3e44",
+  "DiffAdded": "#091e14",
+  "DiffRemoved": "#260c0e",
+  "GradientColors": [
+    "#3D7DFF",
+    "#FFB454"
+  ],
+  "border": {
+    "default": "#3b3e44",
+    "focused": "#3D7DFF"
+  }
+}

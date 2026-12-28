@@ -1,0 +1,13 @@
+# hyper-ice for aider: ice cyan and frost white over flat black.
+# Merge these keys into ~/.aider.conf.yml (install.sh --theme hyper-ice --activate --only aider does it with yq).
+dark-mode: true
+user-input-color: "#6FE3FF"
+assistant-output-color: "#F2FCFF"
+tool-output-color: "#6B7E88"
+tool-error-color: "#FF6476"
+tool-warning-color: "#FFA572"
+completion-menu-color: "#F2FCFF"
+completion-menu-bg-color: "#11191D"
+completion-menu-current-color: "#000000"
+completion-menu-current-bg-color: "#6FE3FF"
+code-theme: fruity

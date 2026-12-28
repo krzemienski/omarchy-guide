@@ -58,6 +58,11 @@ system_tell() { # running programs take the colours over, as far as macOS lets t
 
 system_activate() { # theme
   local key now want prior f=$TMP/state.system bad=""
+  if [ "$(state_get system value)" = "$1" ]; then
+    for key in $SYSTEM_KEYS; do [ "$(system_get "$key")" = "$(system_wants "$1" "$key")" ] || bad=1; done
+    if [ -z "$bad" ]; then say system "already in the colours of $1"; return 0; fi
+    bad=""
+  fi
   if [ $DRY -eq 1 ]; then
     would system "set dark mode, accent, highlight and folder colours for $1"
     return 0

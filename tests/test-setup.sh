@@ -67,7 +67,8 @@ steps() { step "late" value late new late; }
 S
 echo '{"env":{"URL":"@@OMNIROUTE_URL@@"}}' >"$T/r/setup/files/router.json"
 echo program | hash_of >"$T/program.sum"
-export HOME=$T/home; unset XDG_STATE_HOME XDG_CONFIG_HOME
+mkdir "$T/tmp"; export TMPDIR=$T/tmp # apart from other runs, for the look at what is left behind
+export HOME=$T/home; for x in $(env | sed -n "s/^\(XDG_[A-Z_]*\)=.*/\1/p"); do unset "$x"; done # they lead out of a throwaway home
 touch "$T/gitconfig-start"
 passed=0 failed=0
 is() { if [[ $2 == "$3" ]]; then passed=$((passed + 1)); else failed=$((failed + 1)); printf 'FAIL %s\n  got:  %s\n  want: %s\n' "$1" "$2" "$3"; fi; }
@@ -192,7 +193,7 @@ for file in setup/parts/*.sh; do
   is "$part is described" "$(grep -c "^## $part\$" docs/parts.md) $(grep -cF "| [\`$part\`]" README.md) $(grep '^all_parts=' setup/lib.sh | grep -cw "$part")" "1 1 1"
 done
 # Homebrew names that are something else (amp is an editor, grok a regex tool), or are gone; and foreign taps by the formula only
-is "no wrong names in the Brewfiles" "$(grep -nE '"(amp|grok|gemini-cli|cursor|hyper|alacritty)"|^tap ' setup/lists/mac/*.Brewfile)" ""
+is "no wrong names in the Brewfiles" "$(grep -nE '^[^#]*"(amp|grok|gemini-cli|cursor|hyper|alacritty)"|^tap ' setup/lists/mac/*.Brewfile)" ""
 is "foreign formulas are trusted one by one" "$(grep -hE '^(brew|cask) "[^"]*/' setup/lists/mac/*.Brewfile | grep -vc 'trusted: true')" 0
 is "claude plugins: the number in the text" "$(grep -c @ setup/lists/claude-plugins)" "$(grep -oE '[0-9]+ Claude Code plugins' setup/parts/agents.sh | cut -d' ' -f1)"
 is "library: the number in the text" "$(grep -vc '^#' setup/lists/community-themes.tsv)" "$(grep -oE '^about="[0-9]+' setup/parts/library.sh | cut -d'"' -f2)"

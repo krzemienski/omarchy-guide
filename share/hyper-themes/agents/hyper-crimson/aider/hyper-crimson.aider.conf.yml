@@ -1,0 +1,13 @@
+# hyper-crimson for aider: blood red and cold steel over flat black.
+# Merge these keys into ~/.aider.conf.yml (install.sh --theme hyper-crimson --activate --only aider does it with yq).
+dark-mode: true
+user-input-color: "#FF2B4A"
+assistant-output-color: "#FFF3F4"
+tool-output-color: "#827378"
+tool-error-color: "#FF3B4E"
+tool-warning-color: "#FF8052"
+completion-menu-color: "#FFF3F4"
+completion-menu-bg-color: "#1D1315"
+completion-menu-current-color: "#000000"
+completion-menu-current-bg-color: "#FF2B4A"
+code-theme: fruity

@@ -1,0 +1,13 @@
+# hyper-ember for aider: hot orange and red over flat black.
+# Merge these keys into ~/.aider.conf.yml (install.sh --theme hyper-ember --activate --only aider does it with yq).
+dark-mode: true
+user-input-color: "#FF6A1A"
+assistant-output-color: "#FFF4EC"
+tool-output-color: "#817269"
+tool-error-color: "#FF3344"
+tool-warning-color: "#FF7A29"
+completion-menu-color: "#FFF4EC"
+completion-menu-bg-color: "#1D1613"
+completion-menu-current-color: "#000000"
+completion-menu-current-bg-color: "#FF6A1A"
+code-theme: fruity

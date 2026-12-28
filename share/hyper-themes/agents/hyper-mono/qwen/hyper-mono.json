@@ -1,0 +1,26 @@
+{
+  "name": "hyper-mono",
+  "type": "custom",
+  "Background": "#000000",
+  "Foreground": "#FFFFFF",
+  "LightBlue": "#B3C7EE",
+  "AccentBlue": "#8AA3D1",
+  "AccentPurple": "#F5F5F5",
+  "AccentCyan": "#84B9C2",
+  "AccentGreen": "#86B98A",
+  "AccentYellow": "#D6BE7C",
+  "AccentRed": "#E8686A",
+  "Comment": "#7B7D82",
+  "Gray": "#777A80",
+  "DarkGray": "#3e3e3f",
+  "DiffAdded": "#141c15",
+  "DiffRemoved": "#231010",
+  "GradientColors": [
+    "#F5F5F5",
+    "#D99A6C"
+  ],
+  "border": {
+    "default": "#3e3e3f",
+    "focused": "#F5F5F5"
+  }
+}

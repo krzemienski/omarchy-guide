@@ -2,8 +2,7 @@ about="the ten Hyper themes for Omarchy, Ghostty, Oh My Pi, Claude Code and VS C
 recommended=yes
 # Its own page: share/hyper-themes/README.md
 tool=$here/share/hyper-themes/install.sh
-# What you chose is remembered for the next update.
-choice() { if [[ -n $2 ]]; then [[ $mode != apply ]] || { mkdir -p "$state/choice"; echo "$2" >"$state/choice/$1"; }; echo "$2"; else cat "$state/choice/$1" 2>/dev/null; fi; }
+source "$here/setup/kinds/choice.sh"
 kind=--animated; suffix=""; if [[ $(choice moving "${SETUP_MOVING:-}") == no ]]; then kind=--plain; suffix=-plain; fi
 wanted=${SETUP_THEME:-hyper-black}
 theme_now() { cat "$HOME/.local/state/omarchy/current/theme.name" 2>/dev/null; }
