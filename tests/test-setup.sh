@@ -164,41 +164,6 @@ if [[ -d $T/stubs ]]; then
   mv "$T/brew" "$T/stubs/brew"
 fi
 
-# the real parts of a Mac, with stand-ins for Homebrew and the downloads
-if [[ -d $T/stubs ]]; then
-  export HOME=$T/mac; mkdir -p "$HOME/.config/omarchy-setup" "$HOME/Library/Application Support/com.mitchellh.ghostty" "$T/apps/Zed.app"
-  export SETUP_APPS=$T/apps
-  real() { "$repo/setup.sh" "$@" </dev/null >"$T/out" 2>&1; code=$?; }
-  printf '#!/bin/sh\ncase $1 in shellenv) exit;; esac\necho "$* skip:$HOMEBREW_BUNDLE_CASK_SKIP" >>"$HOME/brew.log"\n' >"$T/stubs/brew"
-  printf '#!/bin/sh\necho 34359738368\n' >"$T/stubs/sysctl"; chmod +x "$T/stubs/sysctl"
-  for r in ohmyzsh/ohmyzsh:.oh-my-zsh romkatv/powerlevel10k:.oh-my-zsh/custom/themes/powerlevel10k; do
-    git init -q "$HOME/${r#*:}"; git -C "$HOME/${r#*:}" remote add origin "https://github.com/${r%%:*}.git"
-    git -C "$HOME/${r#*:}" -c user.name=t -c user.email=t@localhost commit -q --allow-empty -m one
-  done
-  echo 'omz_loaded=$(( ${omz_loaded:-0} + 1 )); omz() { :; }' >"$HOME/.oh-my-zsh/oh-my-zsh.sh"
-  printf 'alias mine=ls\nexport MINE=1\n' >"$HOME/.zshrc"; echo 'mine too' >"$HOME/.p10k.zsh"; cp "$HOME/.zshrc" "$T/zshrc"
-  echo 'font-size = 20' >"$HOME/Library/Application Support/com.mitchellh.ghostty/config"
-  real --yes shell; is "shell on a Mac" "$code $(count FAILED)" "0 0"
-  is "your ~/.zshrc keeps its lines and gets one" "$(head -n 2 "$HOME/.zshrc" | cmp - "$T/zshrc" && wc -l <"$HOME/.zshrc" | tr -d ' ')" 3
-  is "your prompt stays, and the Ghostty file that wins is named" "$(cat "$HOME/.p10k.zsh") $(grep -c 'yours .*p10k' "$T/out") $(grep -c 'font-size is also set in' "$T/out")" "mine too 1 1"
-  echo 'export LATER=1' >>"$HOME/.zshrc"; real --yes shell; is "a second run leaves it alone" "$(count done) $(grep -c 'omarchy-setup/zshrc' "$HOME/.zshrc")" "0 1"
-  if command -v zsh >/dev/null; then
-    printf '#!/bin/sh\necho "python3 $*"\n' >"$T/stubs/python3"; chmod +x "$T/stubs/python3"
-    mkdir "$T/few"; ln -s "$(command -v sh)" "$T/few/sh" # as on a Mac, there is no `python`
-    try() { (cd "$HOME" && env -u NODE_OPTIONS -u JAVA_HOME -u VIRTUAL_ENV ZDOTDIR="$HOME" PATH="$T/stubs:$T/few" "$(command -v zsh)" -d -i -c "$1" 2>&1); }
-    is "zsh starts without a word, with yours and ours" "$(try 'print $MINE $LATER $NODE_OPTIONS $omz_loaded; python -V; pip3 list')" "1 1 --max-old-space-size=16384 1
-python3 -V
-python3 -m pip list"
-    printf 'source ~/.oh-my-zsh/oh-my-zsh.sh\n' | cat - "$HOME/.zshrc" >"$T/swap"; cp "$HOME/.zshrc" "$T/zshrc2"; cat "$T/swap" >"$HOME/.zshrc"
-    is "oh-my-zsh is not loaded twice" "$(try 'print $omz_loaded')" 1
-    cat "$T/zshrc2" >"$HOME/.zshrc"; rm "$T/stubs/python3"
-  fi
-  real --yes --remove shell; is "undo takes our line out and leaves yours" "$code $(tail -n 1 "$HOME/.zshrc") $(grep -c omarchy-setup "$HOME/.zshrc") $(cat "$HOME/.p10k.zsh") $(grep -c . "$HOME/.config/ghostty/config")" "0 export LATER=1 0 mine too 0"
-  real --yes packages; is "an app that you installed yourself is skipped" "$code $(grep -c 'editors.Brewfile skip: zed $' "$HOME/brew.log") $(jq -r '.cliPluginsExtraDirs[0]' "$HOME/.docker/config.json")" "0 1 /opt/homebrew/lib/docker/cli-plugins"
-  real --dry-run all; is "a preview of every part" "$code $(grep -c '^== ' "$T/out")" "0 $(($(real --list; grep -c . "$T/out") + 1))"
-  export HOME=$T/home
-fi
-
 run bogus; is "unknown part" "$code" 2
 run --theme; is "theme without a name" "$code" 2
 

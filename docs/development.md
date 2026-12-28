@@ -59,6 +59,7 @@ For people and coding agents who want to change something here. What each part d
 ```bash
 tests/test-setup.sh                         # the setup itself, in a throwaway home (seconds)
 SETUP_OS=mac tests/test-setup.sh            # the Mac's side, with stand-ins for Apple's commands
+tests/test-mac-parts.sh                     # the Mac's own parts, each in a home of its own, side by side
 tests/test-bash32.sh                        # both sides under bash 3.2, which macOS brings (needs Docker)
 tools/check-private.sh                      # nothing personal, no keys
 python3 tools/hyper-themes/generate.py --check

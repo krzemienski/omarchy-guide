@@ -17,4 +17,28 @@ if [[ $clone ]]; then
   is "the clone in the README brings everything but the videos" "$? $(find "$T/omarchy-guide" -name '*.mp4' | grep -c .) $(ls "$T/omarchy-guide/setup.sh" >/dev/null && echo setup)" "0 0 setup"
 fi
 
+# Apply, check, remove, and everything is as it was. What macOS writes by itself meanwhile is left out of the comparison.
+prefs() { # the settings that the parts change, as JSON
+  local d k
+  for d in com.apple.dock:mru-spaces NSGlobalDomain:com.apple.swipescrolldirection \
+    com.apple.AppleMultitouchTrackpad:TrackpadThreeFinger{Horiz,Vert}SwipeGesture com.apple.driver.AppleBluetoothMultitouch.trackpad:TrackpadThreeFinger{Horiz,Vert}SwipeGesture; do
+    k=${d#*:}; printf '%s %s %s\n' "$d" "$(defaults read-type "${d%%:*}" "$k" 2>/dev/null)" "$(defaults read "${d%%:*}" "$k" 2>/dev/null)"
+  done
+  defaults export com.apple.symbolichotkeys - | plutil -extract AppleSymbolicHotKeys json -o - - 2>/dev/null | jq -S 'with_entries(select(.key | tonumber | (. >= 118 and . <= 126) or (. >= 244 and . <= 247)))'
+}
+export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
+
+touch ~/.zshrc; cp ~/.zshrc "$T/zshrc"
+setup --yes shell; is "shell: set up" "$code" 0
+setup --check shell; is "shell: a check is content" "$code" 0
+is "shell: zsh starts, Node has a number, python and pip run" "$(TERM=dumb zsh -i -c '[[ $NODE_OPTIONS == *=<1-> ]] && python3 --version >/dev/null && pip3 --version >/dev/null && echo fine' 2>&1 | tail -n 1)" fine
+setup --yes --remove shell; is "shell: removed, ~/.zshrc is the same" "$code $(cmp ~/.zshrc "$T/zshrc" && echo same)" "0 same"
+
+prefs >"$T/prefs"
+setup --yes desktop; is "desktop: nothing failed" "$code $(results FAILED)" "0 "
+is "desktop: the shortcuts are whole numbers" "$(defaults export com.apple.symbolichotkeys - | plutil -extract AppleSymbolicHotKeys.247.value.parameters xml1 -o - - | grep -c '<integer>')" 3
+is "desktop: macOS gives our own values back" "$(/bin/bash ./setup.sh --check desktop </dev/null | grep -E '^  (missing|differs|FAILED) ' | grep -vc 'keys, with Cmd')" 0
+is "desktop: Karabiner accepts the rules" "$(/Applications/Karabiner-Elements.app/Contents/Helpers/karabiner_cli --lint-complex-modifications setup/files/mac/karabiner-rules.json >/dev/null 2>&1; echo $?)" 0
+setup --yes --remove desktop; prefs >"$T/prefs2"; is "desktop: every setting is back" "$code $(diff "$T/prefs" "$T/prefs2")" "0 "
+
 echo "passed: $passed, failed: $failed"; ((failed == 0))

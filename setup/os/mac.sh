@@ -3,7 +3,7 @@
 # shellcheck shell=bash disable=SC2034,SC2154  # used by, and coming from, setup/lib.sh
 
 parts_dir=$here/setup/mac/parts
-all_parts=(packages tools shell)
+all_parts=(packages tools shell desktop)
 
 not_here() { # PART: why a part that Omarchy has does not exist on a Mac, or nothing
   case $1 in
@@ -51,3 +51,85 @@ bundle() { # check|install LIST
 }
 packages_has() { bundle check "$1" >/dev/null 2>&1; }
 packages_do() { bundle install "$1"; }
+
+# --- settings of macOS, for the `value` kind ------------------------------------------
+# step LABEL value KEY "bool true" pref DOMAIN NAME. Reading and writing both go through `defaults`.
+
+pref_get() { # DOMAIN NAME -> "TYPE VALUE", or nothing when it is not set
+  local type now
+  type=$(LC_ALL=C defaults read-type "$1" "$2" 2>&1) || { [[ $type == *"does not exist"* ]]; return; }
+  type=${type##* }; now=$(defaults read "$1" "$2") || return 1
+  case $type in
+  boolean) [[ $now == 1 ]] && echo "bool true" || echo "bool false" ;;
+  integer | float | string) printf '%s %s\n' "$type" "$now" ;;
+  *) return 1 ;; # a list: nothing here writes one this way
+  esac
+}
+pref_set() { # NEW DOMAIN NAME
+  if [[ -n $1 ]]; then defaults write "$2" "$3" "-${1%% *}" "${1#* }"; else defaults delete "$2" "$3"; fi || return 1
+  relogin=1
+  case $2 in com.apple.dock) killall Dock 2>/dev/null; relogin="" ;; esac
+  return 0
+}
+
+# A shortcut of macOS by its number, as JSON. They sit in a dictionary and count only with real integers, which
+# `defaults write` cannot do there, so the whole list goes out, is changed, and goes in again.
+hotkeys=com.apple.symbolichotkeys
+hotkey_get() { # NUMBER
+  local all; all=$(mktemp) || return 1
+  if ! defaults export $hotkeys - >"$all" 2>/dev/null; then rm -f "$all"; return 1; fi
+  plutil -extract "AppleSymbolicHotKeys.$1" json -o - "$all" 2>/dev/null | jq -cS . 2>/dev/null
+  rm -f "$all"
+}
+hotkey_set() { # NEW NUMBER
+  local all result; all=$(mktemp) || return 1
+  defaults export $hotkeys - >"$all" && {
+    if [[ -n $1 ]]; then
+      plutil -extract AppleSymbolicHotKeys json -o /dev/null "$all" >/dev/null 2>&1 || plutil -replace AppleSymbolicHotKeys -json '{}' "$all"
+      plutil -replace "AppleSymbolicHotKeys.$2" -json "$1" "$all"
+    else plutil -remove "AppleSymbolicHotKeys.$2" "$all"; fi
+  } && defaults import $hotkeys - <"$all"
+  result=$?; rm -f "$all"; relogin=1; return $result
+}
+key_combo() { printf '{"enabled":true,"value":{"parameters":[%s,%s,%s],"type":"standard"}}' "$@"; } # CHARACTER KEY MODIFIERS
+
+within() { perl -e 'alarm shift; exec @ARGV or exit 127' "$@"; } # SECONDS COMMAND...: a Mac has no `timeout`
+app_version() { defaults read "${SETUP_APPS:-/Applications}/$1.app/Contents/Info" CFBundleShortVersionString 2>/dev/null; }
+
+# --- rules in Karabiner-Elements --------------------------------------------------------
+# setup/karabiner.jq has the rules for the rules. Karabiner reads the file again by itself.
+
+karabiner_file=$HOME/.config/karabiner/karabiner.json
+karabiner_ours=$state/json/karabiner.ours
+karabiner() { # EXPRESSION NAME: the file comes in
+  local ours=$karabiner_ours; [[ -s $ours ]] || ours=/dev/null
+  jq -L "$here/setup" --slurpfile o "$ours" --slurpfile w "$here/setup/files/$2" \
+    "include \"karabiner\"; (\$o[0] // {}) as \$ours | \$w[0].rules as \$want | if type != \"object\" then error(\"not an object\") else $1 end"
+}
+karabiner_has() { # NAME
+  [[ -s $karabiner_file ]] && karabiner 'if apply($want; $ours) == . then empty else error("differs") end' "$1" <"$karabiner_file" >/dev/null 2>&1 || return 1
+  [[ $(karabiner 'yours($want)' "$1" <"$karabiner_file") == false ]] || yours=yours
+}
+karabiner_there() { grep -qs '"omarchy-guide: ' "$karabiner_file"; }
+karabiner_do() {
+  local new=$karabiner_file.new-setup copy
+  mkdir -p "$(dirname "$karabiner_file")" "$(dirname "$karabiner_ours")" || return 1
+  if [[ -s $karabiner_file ]]; then
+    jq -e 'type == "object"' "$karabiner_file" >/dev/null 2>&1 || { note "$(tilde "$karabiner_file") is not plain JSON, left alone"; return 1; }
+    copy=$state/kept/$stamp/.config/karabiner/karabiner.json
+    mkdir -p "$(dirname "$copy")" && cp -p "$karabiner_file" "$copy" && note "a copy of your rules is in $(tilde "$copy")" || return 1
+  else echo '{}' >"$karabiner_file"; fi
+  # The record comes last: a rule that is recorded but not in the file counts as deleted by you.
+  karabiner 'apply($want; $ours)' "$1" <"$karabiner_file" >"$new" &&
+    karabiner '$ours + ($want | ours_by_name)' "$1" <"$karabiner_file" >"$karabiner_ours.new" &&
+    cat "$new" >"$karabiner_file" && mv "$karabiner_ours.new" "$karabiner_ours"
+  local result=$?; rm -f "$new"; return $result
+}
+karabiner_undo() {
+  local new=$karabiner_file.new-setup result
+  [[ -s $karabiner_file ]] && karabiner_there || { rm -f "$karabiner_ours"; leave "no rules of this setup are in Karabiner"; return 0; }
+  karabiner 'undo($want; $ours)' "$1" <"$karabiner_file" >"$new" && cat "$new" >"$karabiner_file"
+  result=$?; rm -f "$new"; ((result == 0)) || return 1
+  ! karabiner_there || note "a rule of this setup that you edited stays in Karabiner"
+  rm -f "$karabiner_ours"
+}

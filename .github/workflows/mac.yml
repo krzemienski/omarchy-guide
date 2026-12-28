@@ -26,6 +26,7 @@ jobs:
             !*.mp4
       - run: bash tests/test-setup.sh
       - run: SETUP_OS=mac bash tests/test-setup.sh
+      - run: tests/test-mac-parts.sh
       - run: tests/test-bash32.sh
 
   mac:
@@ -47,7 +48,9 @@ jobs:
       - name: Every script is valid for it
         run: git ls-files '*.sh' | while IFS= read -r f; do /bin/bash -n "$f" || exit 1; done
       - name: The setup, in a throwaway home
-        run: /bin/bash tests/test-setup.sh
+        run: |
+          /bin/bash tests/test-setup.sh
+          /bin/bash tests/test-mac-parts.sh
       - name: A look at every part changes nothing
         run: |
           /bin/bash setup.sh --list
