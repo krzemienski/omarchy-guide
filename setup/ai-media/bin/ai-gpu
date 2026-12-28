@@ -9,7 +9,8 @@ comfy=http://127.0.0.1:8188/api ollama=http://127.0.0.1:11434/api
 force=false; [[ ${2:-} == --force ]] && force=true
 free_mb() { nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits; }
 lms_bin=$HOME/.lmstudio/bin/lms
-lms_on() { [[ -x $lms_bin ]] && curl -s -m 2 -o /dev/null http://127.0.0.1:1234/; } # asking lms itself would start it
+# Is LM Studio open? Its server may be off while a model is loaded. Asking lms when it is closed would start it.
+lms_on() { [[ -x $lms_bin ]] && pgrep -f '/(lm-studio|llmster)( |$)' >/dev/null; }
 comfy_busy() { [[ $(curl -s -m 5 "$comfy/queue" | jq '(.queue_running + .queue_pending) | length' 2>/dev/null) -gt 0 ]]; }
 
 free_ollama() {

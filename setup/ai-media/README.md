@@ -61,7 +61,8 @@ screen never locks by itself: lock it by hand in public.
 
 **Sleep.** Ollama and ComfyUI stop before the laptop sleeps and start again when it wakes, because
 sleeping with a model on the graphics card may freeze the laptop. Closing the lid on battery therefore
-ends a clip or reply in progress. LM Studio is not covered: unload its model first.
+ends a clip or reply in progress. LM Studio is not covered: unload its model first (`ai-gpu free`). A model left loaded there also makes the
+others several times slower.
 
 **Thunderbolt dock.** Do not plug in or unplug a dock while something is generating. On the first
 laptop, a dock connection that dropped or came back while the card was busy was followed twice by a
