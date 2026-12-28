@@ -54,9 +54,10 @@ jobs:
         run: git ls-files '*.sh' | while IFS= read -r f; do /bin/bash -n "$f" || exit 1; done
       - name: The setup, in a throwaway home
         if: ${{ !cancelled() }}
-        run: |
-          /bin/bash tests/test-setup.sh
-          /bin/bash tests/test-mac-parts.sh
+        run: /bin/bash tests/test-setup.sh
+      - name: The Mac's parts, with stand-ins
+        if: ${{ !cancelled() }}
+        run: /bin/bash tests/test-mac-parts.sh
       - name: A look at every part changes nothing
         if: ${{ !cancelled() }}
         run: |
