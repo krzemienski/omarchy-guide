@@ -62,11 +62,28 @@ setup --yes --remove bar monitor; look >"$T/look2"; is "menu bar and colours: ev
 # Themes: Terminal imports the profile for real, once, and gives its earlier default back.
 mkdir -p ~/.codex ~/.config/opencode; T1=$(defaults read com.apple.Terminal "Default Window Settings" 2>/dev/null)
 profiles() { defaults export com.apple.Terminal - | plutil -extract "Window Settings" xml1 -o - - | grep -cE '<key>Hyper [A-Z][a-z]+( [0-9]+)?</key>'; }
-setup --yes themes --plain; is "themes: nothing failed" "$code $(results FAILED)" "0 "
+setup --yes themes; is "themes: nothing failed" "$code $(results FAILED)" "0 "
 is "themes: Terminal has the profile once, as its default" "$(profiles) $(defaults read com.apple.Terminal "Default Window Settings")" "1 Hyper Black"
 setup --check themes; is "themes: a check is content" "$code" 0
 setup --yes themes; is "themes: no second profile" "$(profiles)" 1
 setup --yes --remove themes; is "themes: the earlier profile and accent are back" "$code $(defaults read com.apple.Terminal "Default Window Settings" 2>/dev/null) $(defaults read NSGlobalDomain AppleAccentColor)" "0 $T1 5"
+
+# The moving wallpaper: built here, on real displays, under the real launchd.
+W=share/hyper-themes/mac/wallpaper; live="$HOME/Library/Application Support/hyper-themes/live"
+picture() { osascript -e 'tell application "System Events" to get picture of desktop 1'; }
+odd="$T/a \"b\" & \$(touch pwned).png"; cp share/hyper-themes/backgrounds/hyper-ice/*crystal.png "$odd"
+osascript -e 'on run argv' -e 'set f to POSIX file (item 1 of argv)' -e 'tell application "System Events" to tell every desktop to set picture to f' -e 'end run' "$odd"; before=$(picture); echo "the earlier picture: $before"
+moving() { /bin/bash share/hyper-themes/install-mac.sh --theme "$1" --only wallpaper --live-wallpaper --activate; }
+moving hyper-ember; is "wallpaper: built with Apple's tools, its one video fetched, and it plays" "$? $(/bin/bash $W/wallpaper-ctl.sh status | head -n 1) $(find share -name '*.mp4' | grep -c .)" "0 playing 1"
+loop="$live/hyper-ember/01-magma-flow.mp4"; /bin/bash $W/wallpaper-ctl.sh stop
+"$live/hyper-wallpaper" "$loop" --play-on-battery --play-when-covered --status --seconds 28 >"$T/status" 2>"$T/status.err" & player=$!
+sleep 12; xcrun swiftc -o "$T/window-check" $W/window-check.swift && "$T/window-check" $player; is "wallpaper: one window for each display, between the picture and the icons" "$?" 0
+wait $player; sed -n '1p;$p' "$T/status"; cat "$T/status.err"
+is "wallpaper: every display is ready and plays past the end of the video" "$(tail -n 1 "$T/status" | grep -c 'ready=yes playing=yes loops=[1-9]')" 1
+moving hyper-ember && moving hyper-ice && moving hyper-ember; is "wallpaper: switched three times in a row it still plays" "$? $(/bin/bash $W/wallpaper-ctl.sh check "$loop" && echo plays)" "0 plays"
+rm "$loop"; launchctl kill TERM "gui/$(id -u)/com.hyper-themes.wallpaper"; sleep 45
+is "wallpaper: without its video it does not start over and over" "$(($(grep -c 'cannot read' "$HOME/Library/Logs/hyper-themes/hyper-wallpaper.log") <= 2)) $(/bin/bash $W/wallpaper-ctl.sh check || echo ended)" "1 ended"
+/bin/bash share/hyper-themes/install-mac.sh --uninstall --only wallpaper; is "wallpaper: gone, with the earlier picture back and no command run" "$? $(picture) $(ls "$live/hyper-wallpaper" ~/Library/LaunchAgents/com.hyper-themes.wallpaper.plist pwned "$T/pwned" 2>/dev/null)" "0 $before "
 
 # The router's key, in a keychain of its own.
 chain=$T/test.keychain-db; security create-keychain -p test "$chain"; security unlock-keychain -p test "$chain"

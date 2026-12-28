@@ -64,8 +64,8 @@ usage() {
     echo "On a Mac the parts are the terminals ghostty, kitty, iterm2 and terminal; the agents omp, claude, opencode,"
     echo "codex, qwen, hermes and aider; vscode; and wallpaper (the still as the desktop picture)."
     echo "  Only when named with --only: system (dark mode, accent, highlight and folder colours of macOS)."
-    echo "  --live-wallpaper   also build and install the Swift player that plays a loop as the desktop"
-    echo "                     picture; it is never part of the default and is not started for you"
+    echo "  --live-wallpaper   also build the Swift player that plays the theme's first loop as the desktop"
+    echo "                     picture; with --activate it plays now and at every login. --plain --activate ends it"
   fi
 }
 
@@ -1159,129 +1159,10 @@ EOF
   return 1
 }
 
-# ---- Mac: the desktop picture ----
-
-wallpaper_install() { # theme
-  local theme=$1 bg f n=0 dir
-  bg=$(bg_dir "$theme") || bg=""
-  if [ -z "$bg" ]; then
-    fail wallpaper "$theme: no still pictures found (looked in $(tilde "$HERE/backgrounds/$theme")). Render them first"
-    return 1
-  fi
-  dir=$WALL_DIR/$theme
-  for f in "$bg"/*.png; do
-    copy_file wallpaper "$f" "$dir/$(basename "$f")" && n=$((n + 1))
-  done
-}
-
-wallpaper_remove() { # theme
-  remove_under wallpaper "$WALL_DIR/$1"
-}
-
-first_still() { # theme
-  first_file "$WALL_DIR/$1"/*.png || true
-}
-
-wallpaper_activate() { # theme
-  local theme=$1 pic prior f
-  pic=$(first_still "$theme")
-  if [ $DRY -eq 1 ]; then
-    pic=${pic:-$WALL_DIR/$theme/<first still>}
-    would wallpaper "set the desktop picture to $(tilde "$pic") with osascript"
-    return 0
-  fi
-  [ -n "$pic" ] || {
-    fail wallpaper "no still installed for $theme"
-    return 1
-  }
-  have osascript || {
-    fail wallpaper "osascript was not found; set the picture by hand: $pic"
-    return 1
-  }
-  prior=$(osascript -e 'tell application "System Events" to get picture of desktop 1' 2>/dev/null || true)
-  # one of ours, as a path or as a Mac alias, is never the earlier picture
-  case "$prior" in *"Application Support"?hyper-themes?*) prior=$(state_get wallpaper prior) ;; esac
-  if osascript -e "tell application \"System Events\" to tell every desktop to set picture to POSIX file \"$pic\"" >/dev/null 2>&1; then
-    f=$TMP/state.wallpaper
-    printf 'prior=%s\nvalue=%s\n' "$prior" "$pic" >"$f"
-    state_put wallpaper "$f"
-    say wallpaper "desktop picture set to $(tilde "$pic")"
-  else
-    fail wallpaper "osascript could not set the picture (macOS may need to allow it in Privacy settings)"
-  fi
-}
-
-wallpaper_restore() { # theme
-  local value prior
-  value=$(state_get wallpaper value)
-  case "$value" in "$WALL_DIR/$1"/*) ;; *) return 0 ;; esac
-  prior=$(state_get wallpaper prior)
-  if [ -z "$prior" ]; then
-    say wallpaper "the earlier picture was not recorded; choose one in System Settings"
-    state_drop wallpaper
-    return 0
-  fi
-  if [ $DRY -eq 1 ]; then
-    would wallpaper "put the earlier desktop picture back"
-    return 0
-  fi
-  case "$prior" in
-  /*) osascript -e "tell application \"System Events\" to tell every desktop to set picture to POSIX file \"$prior\"" >/dev/null 2>&1 ;;
-  *) osascript -e "tell application \"System Events\" to tell every desktop to set picture to alias \"$prior\"" >/dev/null 2>&1 ;;
-  esac
-  # shellcheck disable=SC2181
-  if [ $? -eq 0 ]; then
-    say wallpaper "earlier desktop picture put back"
-    state_drop wallpaper
-  else
-    fail wallpaper "could not put the earlier picture back; choose one in System Settings (it was: $prior)"
-  fi
-}
-
-# ---- Mac: the live player, only when asked for ----
-
-LIVE_DIR="$HOME/Library/Application Support/hyper-themes/live"
-
-live_install() { # theme
-  local theme=$1 bg f build out
-  build=$HERE/mac/wallpaper/build.sh
-  if [ ! -f "$build" ]; then
-    fail live "missing $(tilde "$build"), so the live wallpaper cannot be built"
-    return 1
-  fi
-  bg=$(bg_dir "$theme") || bg=""
-  if [ -z "$bg" ] || ! first_file "$bg"/loops/*.mp4 >/dev/null; then
-    fail live "$theme: no loops found to play"
-    return 1
-  fi
-  if [ $DRY -eq 1 ]; then
-    would live "build the player with $(tilde "$build") and copy the $theme loops to $(tilde "$LIVE_DIR/$theme")"
-    return 0
-  fi
-  out=$TMP/live-build
-  mkdir -p "$out"
-  if [ ! -x "$LIVE_DIR/hyper-wallpaper" ] || [ $FORCE -eq 1 ]; then
-    if ! "${BASH:-/bin/bash}" "$build" "$out" >"$TMP/live-build.log" 2>&1; then
-      sed 's/^/    /' "$TMP/live-build.log" >&2
-      fail live "building the player failed"
-      return 1
-    fi
-    if ! { mkdir -p "$LIVE_DIR" && cp "$out/hyper-wallpaper" "$LIVE_DIR/hyper-wallpaper"; }; then
-      fail live "the build left no hyper-wallpaper file in its output folder"
-      return 1
-    fi
-    manifest_add "$LIVE_DIR/hyper-wallpaper"
-  fi
-  for f in "$bg"/loops/*.mp4; do copy_file live "$f" "$LIVE_DIR/$theme/$(basename "$f")"; done
-  say live "not started. Try one loop:  \"$LIVE_DIR/hyper-wallpaper\" \"$LIVE_DIR/$theme/<loop>.mp4\"   (Ctrl+C quits)"
-  say live "to keep it running at every login:  $(tilde "$HERE/mac/wallpaper/wallpaper-ctl.sh") start \"$LIVE_DIR/hyper-wallpaper\" \"$LIVE_DIR/$theme/<loop>.mp4\""
-}
-
-live_remove() { # theme
-  remove_under live "$LIVE_DIR/$1"
-}
-
-[ "$PLATFORM" != mac ] || . "$HERE/mac/system.sh"
+if [ "$PLATFORM" = mac ]; then
+  . "$HERE/mac/wallpaper.sh"
+  . "$HERE/mac/system.sh"
+fi
 
 # ---- run ----
 
@@ -1298,6 +1179,8 @@ LABELS=${LABELS%?}
 if [ $UNINSTALL -eq 1 ]; then
   ALLV=""
   for t in $THEMES; do ALLV="$ALLV $(variants_of "$t")"; done
+  # The player goes before its video does, also when only its theme is removed.
+  if in_list wallpaper "$COMPONENTS" && { [ "$THEME_ARG" = all ] || in_list "$(state_get live theme)" "$THEMES"; }; then live_stop; fi
   # Restore settings first (the settings point at files about to go), then remove files.
   for c in $COMPONENTS; do
     case $c in
@@ -1335,9 +1218,7 @@ if [ $UNINSTALL -eq 1 ]; then
   fi
   if [ "$THEME_ARG" = all ] && in_list wallpaper "$COMPONENTS"; then
     remove_file live "$LIVE_DIR/hyper-wallpaper"
-  fi
-  if in_list wallpaper "$COMPONENTS" && [ -f "$HOME/Library/LaunchAgents/com.hyper-themes.wallpaper.plist" ]; then
-    say live "a live wallpaper login agent is still set up; remove it with: $(tilde "$HERE/mac/wallpaper/wallpaper-ctl.sh") remove"
+    [ $DRY -eq 1 ] || rm -f "$STATE_DIR/live-source"
   fi
 else
   for c in $COMPONENTS; do
@@ -1379,7 +1260,10 @@ else
       omp) omp_activate "$t" ;;
       claude) claude_activate "$t" ;;
       vscode) vscode_activate "$t" ;;
-      wallpaper) wallpaper_activate "$t" ;;
+      wallpaper)
+        wallpaper_activate "$t"
+        if [ $LIVE -eq 1 ]; then live_activate "$t"; elif [ $ANIMATED -eq 0 ]; then live_stop; fi
+        ;;
       system) system_activate "$t" ;;
       kitty | iterm2 | terminal) ${c}_activate "$t" ;;
       esac

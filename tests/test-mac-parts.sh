@@ -25,11 +25,44 @@ begin() { # a home, and the commands of a Mac
   stub sysctl 'echo 34359738368'
   stub brew 'case $1 in shellenv) exit;; esac; echo "$* skip:$HOMEBREW_BUNDLE_CASK_SKIP" >>"$HOME/brew.log"'
   for f in defaults plutil; do stub $f "exec $python -I -S $repo/tests/mac-stand-ins.py $f \"\$@\""; done
-  stub osascript 'echo "osascript $*" >>"$HOME/ran.log"
+  cat >"$T/stubs/osascript" <<'S'
+#!/bin/sh
+echo "osascript $*" >>"$HOME/ran.log"
+p=$HOME/pictures; [ -f "$p" ] || { : >"$HOME/old.png"; printf '1\t%s\n' "$HOME/old.png" >"$p"; } # one line for each desktop in view
 case "$*" in
 *"dark mode to true"*) defaults write NSGlobalDomain AppleInterfaceStyle -string Dark ;;
 *"dark mode to false"*) defaults delete NSGlobalDomain AppleInterfaceStyle ;;
-esac'
+*"return found"*) cat "$p" ;;
+*"set picture of d to f"*) awk -F'\t' -v id="${4:-}" 'BEGIN { OFS = FS } id == "" || $1 == id { $2 = ENVIRON["F"] } { print }' "$p" >"$p.n" && mv "$p.n" "$p" ;;
+esac
+S
+  sed -i.x 's/^\(\*"set picture of d to f"\*) \)awk/\1F=$3 awk/' "$T/stubs/osascript"; rm "$T/stubs/osascript.x"; chmod +x "$T/stubs/osascript"
+  # launchd lets go of a job a moment after `bootout` has answered, and a start in between fails with error 5.
+  cat >"$T/stubs/launchctl" <<'S'
+#!/bin/sh
+echo "launchctl $*" >>"$HOME/ran.log"
+j=$HOME/launchd.job; l=$HOME/launchd.leaving
+case $1 in
+print)
+  if [ -s "$l" ]; then n=$(($(cat "$l") - 1)); if [ $n -gt 0 ]; then echo $n >"$l"; else rm -f "$l" "$j"; fi; fi
+  [ -f "$j" ] || exit 113
+  if grep -q dead "$j"; then echo "state = not running"; else echo "	pid = 42"; fi ;;
+bootout) [ -f "$j" ] && echo 3 >"$l" ;;
+bootstrap) if [ -f "$j" ]; then echo "Bootstrap failed: 5: Input/output error" >&2; exit 5; fi; cp "$3" "$j" ;;
+esac
+S
+  chmod +x "$T/stubs/launchctl"
+  # Apple's compiler: what it makes says which source it had.
+  stub xcode-select 'echo /Library/Developer/CommandLineTools'
+  stub codesign 'exit 0'
+  cat >"$T/stubs/xcrun" <<'S'
+#!/bin/sh
+[ "$1" = swiftc ] || exit 0
+echo "xcrun $*" >>"$HOME/ran.log"
+while [ $# -gt 1 ]; do [ "$1" != -o ] || out=$2; shift; done
+printf '#!/bin/sh\n' >"$out"; chmod +x "$out"
+S
+  chmod +x "$T/stubs/xcrun"
   # Programs of this machine that a test must never reach.
   for f in claude opencode codex qwen hermes aider kitty; do stub $f 'exit 1'; done
   cat >"$T/stubs/omp" <<'S'
@@ -54,7 +87,7 @@ S
   chmod +x "$T/stubs/omp" "$T/stubs/code"
   stub npm 'exit 0'
   stub ghostty 'echo "Ghostty ${GHOSTTY:-1.4.0}"'
-  for f in open killall pkill launchctl security; do stub $f "echo \"$f \$*\" >>\"\$HOME/ran.log\""; done
+  for f in open killall pkill security; do stub $f "echo \"$f \$*\" >>\"\$HOME/ran.log\""; done
 }
 clone_there() { # REPOSITORY DEST: as if it had been cloned
   git init -q "$HOME/$2"; git -C "$HOME/$2" remote add origin "https://github.com/$1.git"
@@ -176,10 +209,12 @@ P
   echo 'font_size 12' >"$k"; echo 'theme = Nord' >"$g"; echo '{"model":"x","ui":{"mine":1}}' >"$qwen"; printf '[tui]\ntheme = "mine"\n' >"$codex"
   state_of() { cat "$k" "$g" "$codex"; jq -cS . "$qwen"; defaults export $t -; global; }
   state_of >"$T/before"
-  real --yes themes --plain; is "themes" "$code $(count FAILED)" "0 0"; [[ $code == 0 ]] || cat "$T/out"
+  real --yes themes; is "themes, with the moving wallpaper" "$code $(count FAILED) $(grep -c 01-neon-horizon.mp4 "$HOME/launchd.job")" "0 0 1"; [[ $code == 0 ]] || cat "$T/out"
+  is "the animated kind of the theme" "$(cat "$g")" "theme = hyper-black"
+  real --yes themes --plain; is "and without it, when you ask" "$code $(count FAILED) $(ls "$HOME/launchd.job" 2>/dev/null)" "0 0 "; [[ $code == 0 ]] || cat "$T/out"
   is "every terminal is in the theme" "$(tail -n 1 "$k"); $(cat "$g"); $(defaults read $t "Default Window Settings"); $(find "$HOME/Library/Application Support/iTerm2/DynamicProfiles" -name '*.json' | grep -c .)" "include themes/hyper-black.conf; theme = hyper-black-plain; Hyper Black; 10"
   is "and every agent" "$(sed -n 2p "$codex") $(jq -r .ui.theme "$qwen") $(find "$HOME/.codex/themes" -type f | grep -c .)" "theme = \"hyper-black\" $HOME/.qwen/themes/hyper-black.json 10"
-  is "open terminals are told" "$(grep -c 'pkill -USR2 -x ghostty' "$HOME/ran.log") $(grep -c 'pkill -USR1 -x kitty' "$HOME/ran.log")" "1 1"
+  is "open terminals are told" "$(($(grep -c 'pkill -USR2 -x ghostty' "$HOME/ran.log") > 0)) $(grep -c 'pkill -USR1 -x kitty' "$HOME/ran.log")" "1 1"
   real --check themes; is "a check is content" "$code" 0
   real --yes themes; is "a second run opens no second profile" "$(grep -c '\.terminal' "$HOME/ran.log") $(count 'done')" "1 0"
   real --yes themes --theme hyper-ice; is "another theme" "$code $(defaults read $t "Default Window Settings") $(sed -n 2p "$codex")" '0 Hyper Ice theme = "hyper-ice"'
@@ -234,6 +269,41 @@ test_library() { # your own skills, packed on Linux
     tools/agent-library.sh check "$T/lib.tar.zst"; is "and a check is content" "$?" 0
   fi
   stub uname 'echo Darwin'; is "a Mac does not pack" "$(tools/agent-library.sh pack x 2>&1 | grep -c 'runs on Linux')" 1
+}
+
+test_wallpaper() {
+  local pics=$HOME/pictures live="$HOME/Library/Application Support/hyper-themes/live" plist=$HOME/Library/LaunchAgents/com.hyper-themes.wallpaper.plist name old
+  name='/a "b" & $(touch pwned) `touch pwned2` \'"'"'c.png'; old=$HOME/Pictures$name; mkdir -p "$HOME/Pictures/a"; : >"$HOME/Pictures/second.png"
+  mkdir -p "$(dirname "$old")"; : >"$old"
+  printf '1\t%s\n7\t%s\n' "$old" "$HOME/Pictures/second.png" >"$pics"; cp "$pics" "$T/pics"
+  moving() { theme --theme "$1" --only wallpaper --live-wallpaper --activate; }
+  loops() { find "$live" -name '*.mp4' 2>/dev/null | sed 's#.*/live/##' | paste -sd' ' -; }
+  ctl() { /bin/bash share/hyper-themes/mac/wallpaper/wallpaper-ctl.sh "$@"; }
+  moving hyper-ember; [[ $code == 0 ]] || cat "$T/out"
+  is "the still is on every display, and the first loop plays" "$code $(cut -f2 "$pics" | sort -u | sed 's#.*/hyper-themes/##') $(loops) $(ctl status | head -n 1)" "0 hyper-ember/01-magma-flow.png hyper-ember/01-magma-flow.mp4 playing"
+  is "a check knows which one" "$(ctl check "$live/hyper-ember/01-magma-flow.mp4" && echo yes; ctl check /other.mp4 || echo no)" "yes
+no"
+  moving hyper-gold; moving hyper-ice; is "switched twice in a row it still plays, and old videos are gone" "$code $(loops) $(ctl status | head -n 1)" "0 hyper-ice/$(basename "$(ls share/hyper-themes/backgrounds/hyper-ice/loops/*.mp4 | head -n 1)") playing"
+  is "the player was built once" "$(grep -c 'xcrun swiftc' "$HOME/ran.log")" 1
+  echo "0 0" >"$HOME/.local/state/hyper-themes/live-source"; moving hyper-ice; is "and again when its source has changed" "$code $(grep -c 'xcrun swiftc' "$HOME/ran.log")" "0 2"
+  echo dead >"$HOME/launchd.job"; is "a player that has ended does not pass a check" "$(ctl check || echo no) $(ctl status | head -n 1 | cut -c1-6)" "no loaded"
+  theme --theme hyper-ice --only wallpaper --plain --activate; is "a plain theme stops the video" "$code $([[ -e $plist || -e $HOME/launchd.job ]] && echo there)" "0 "
+  moving hyper-ember; theme --theme hyper-ember --uninstall --only wallpaper; is "removing one theme stops the player before its video goes" "$code $(loops)$([[ -e $plist || -e $HOME/launchd.job ]] && echo there)" "0 "
+  is "each display has its earlier picture, and no name ran a command" "$(cmp "$pics" "$T/pics" && echo same) $(find "$HOME" "$repo" -maxdepth 1 -name 'pwned*')" "same "
+  moving hyper-ember; printf '1\t/mine/now.png\n7\t%s\n' "$(sed -n 's/^7	//p' "$pics")" >"$T/swap"; swap "$pics"; theme --theme all --uninstall --only wallpaper
+  is "a picture that you chose since stays" "$(cat "$pics")" "1	/mine/now.png
+7	$HOME/Pictures/second.png"
+  is "everything of the player is gone; stills that were shown stay, and it says so" "$([[ -e $live/hyper-wallpaper || -e $plist ]] && echo there) $(find "$live" -type f 2>/dev/null) $(find "$HOME/Library/Application Support/hyper-themes" -name '*.png' | grep -c .) $(said 'other Spaces may still show it')" "  3 3"
+  # a clone without the videos, as the README has it
+  local up=$T/up c=$T/clone g="git -c user.name=t -c user.email=t@localhost"
+  git init -q -b main "$up"; mkdir -p "$up/share/hyper-themes/backgrounds/hyper-ember/loops"; : >"$up/share/hyper-themes/backgrounds/hyper-ember/01-a.png"
+  for n in 01-a 02-b; do echo "video $n" >"$up/share/hyper-themes/backgrounds/hyper-ember/loops/$n.mp4"; done
+  $g -C "$up" add -A; $g -C "$up" commit -qm one; git -C "$up" config uploadpack.allowFilter true; git -C "$up" config uploadpack.allowAnySHA1InWant true
+  git clone -q --depth 1 --filter=blob:none --no-checkout "file://$up" "$c" 2>/dev/null; git -C "$c" sparse-checkout set --no-cone '/*' '!*.mp4'; git -C "$c" checkout -q main
+  is "from a clone without videos only the one that will play is fetched" "$(
+    HERE=$c/share/hyper-themes WALL_DIR=$T/w DRY=0; say() { :; }; first_file() { for f in "$@"; do [ -e "$f" ] && { echo "$f"; return; }; done; return 1; }; bg_dir() { echo "$HERE/backgrounds/$1"; }
+    source share/hyper-themes/mac/wallpaper.sh; before=$(find "$c" -name '*.mp4' | grep -c .); cat "$(live_first hyper-ember)"; echo "$before $(find "$c" -name '*.mp4' | grep -c .) $(git -C "$c" status --short)")" "video 01-a
+0 1 "
 }
 
 parts=("$@"); ((${#parts[@]})) || while IFS= read -r p; do parts+=("$p"); done < <(declare -F | sed -n 's/^declare -f test_//p')

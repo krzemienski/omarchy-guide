@@ -271,17 +271,17 @@ if has losses; then
   cat >"$H/bin/osascript" <<'EOF'
 #!/bin/bash
 case "$2" in
-*"get picture"*) cat "$HOME/picture" ;;
-*"POSIX file"*) sed 's/.*POSIX file "\([^"]*\)".*/\1/' <<<"$2" >"$HOME/picture" ;;
+*"return found"*) printf '1\t%s\n' "$(cat "$HOME/picture")" ;;
+*"set picture of d to f"*) echo "$3" >"$HOME/picture" ;; # the path comes as an argument, never inside the script
 esac
 EOF
-  chmod +x "$H/bin/osascript"; echo /my/holiday.jpg >"$H/picture"; mkdir -p "$T/fakebg"
+  chmod +x "$H/bin/osascript"; touch "$H/holiday.jpg"; echo "$H/holiday.jpg" >"$H/picture"; mkdir -p "$T/fakebg"
   export HYPER_PLATFORM=mac
   run --only wallpaper --theme hyper-ember --activate
   run --only wallpaper --theme hyper-violet --activate
   check "Mac: the second theme's picture is on" grep -q hyper-violet "$H/picture"
   run --only wallpaper --uninstall
-  check "Mac: your own picture is back after two of ours" grep -qx /my/holiday.jpg "$H/picture"
+  check "Mac: your own picture is back after two of ours" grep -qx "$H/holiday.jpg" "$H/picture"
   unset HYPER_PLATFORM
 fi
 

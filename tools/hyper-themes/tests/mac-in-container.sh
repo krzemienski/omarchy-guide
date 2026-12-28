@@ -17,7 +17,11 @@ export PATH=$HOME/bin:$PATH
 cat >"$HOME/bin/osascript" <<'EOF'
 #!/usr/bin/env bash
 echo "$*" >>"$HOME/osascript.log"
-case "$*" in *"get picture"*) echo "/Volumes/x/Pictures/old.png" ;; esac
+p=$HOME/picture
+case "$*" in
+*"return found"*) printf '1\t%s\n' "$(cat "$p" 2>/dev/null || echo "$HOME/old.png")" ;;
+*"set picture of d to f"*) echo "$3" >"$p" ;;
+esac
 EOF
 # omp stub: a settings file of "key = value" lines
 cat >"$HOME/bin/omp" <<'EOF'
@@ -31,7 +35,7 @@ case "$1 $2" in
 "config get") sed -n "s/^$3=//p" "$f" ;;
 esac
 EOF
-chmod +x "$HOME/bin/osascript" "$HOME/bin/omp"
+chmod +x "$HOME/bin/osascript" "$HOME/bin/omp"; : >"$HOME/old.png"
 # VS Code only inside an app bundle, as on a Mac: not on PATH
 APPBIN="$HOME/Applications/Visual Studio Code.app/Contents/Resources/app/bin"
 mkdir -p "$APPBIN"
@@ -92,7 +96,7 @@ check "App Support config got the theme" grep -qx "theme = hyper-black-plain" "$
 check "XDG config left alone" cmp "$HOME/.config/ghostty/config" /tmp/gx.orig
 check "omp set" grep -qx "theme.dark=hyper-black" "$HOME/omp-settings"
 check "VS Code label set" grep -q '"workbench.colorTheme": "Hyper Black"' "$HOME/Library/Application Support/Code/User/settings.json"
-check "osascript set the desktop picture" grep -q "set picture to POSIX file" "$HOME/osascript.log"
+check "osascript set the desktop picture" grep -q "/hyper-black/01-one.png" "$HOME/picture"
 check "backup of the Ghostty config" bash -c "cmp /tmp/g.orig \"$G\"/config.hyper-themes-backup-*"
 
 echo "== uninstall"
@@ -102,9 +106,10 @@ check "exit 0" test "$(rc)" = 0
 check "Ghostty config restored" cmp "$G/config" /tmp/g.orig
 check "VS Code settings restored" cmp "$HOME/Library/Application Support/Code/User/settings.json" /tmp/v.orig
 check "omp restored" grep -qx "theme.dark=mine" "$HOME/omp-settings"
-check "picture put back" grep -q "old.png" "$HOME/osascript.log"
+check "picture put back" grep -q "old.png" "$HOME/picture"
 check_not "theme file gone" test -e "$HOME/.config/ghostty/themes/hyper-black-plain"
-check_not "still gone" test -e "$HOME/Library/Application Support/hyper-themes/hyper-black/01-one.png"
+check "the still that was shown stays, and it says why" grep -q "other Spaces may still show it" /tmp/out.log
+check_not "the other still is gone" test -e "$HOME/Library/Application Support/hyper-themes/hyper-black/02-two.png"
 
 echo "== live wallpaper is only offered by name"
 run --plain --theme hyper-black --only wallpaper
