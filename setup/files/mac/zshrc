@@ -1,0 +1,66 @@
+# Loaded by one line in ~/.zshrc. Your own settings belong there, below that line; an update replaces this file.
+[[ ! -x /opt/homebrew/bin/brew ]] || eval "$(/opt/homebrew/bin/brew shellenv zsh)"
+: ${HOMEBREW_PREFIX:=/opt/homebrew}
+
+export OMNIROUTE_BASE_URL=@@OMNIROUTE_URL@@
+if [[ ! -v NODE_OPTIONS ]]; then # Node may use half of the memory
+  export NODE_OPTIONS="--max-old-space-size=$(($(sysctl -n hw.memsize) / 2097152))"
+fi
+export NODE_MAX_LISTENERS=2000
+[[ -n ${JAVA_HOME:-} || ! -d $HOMEBREW_PREFIX/opt/openjdk@17 ]] || export JAVA_HOME=$HOMEBREW_PREFIX/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home
+
+typeset -U path PATH fpath FPATH
+path=("$HOME/.local/bin" "$HOME/.cargo/bin" ${JAVA_HOME:+"$JAVA_HOME/bin"} "${path[@]}" "$HOMEBREW_PREFIX/opt/rustup/bin")
+if [[ -x $HOME/Library/Android/sdk/cmdline-tools/latest/bin/sdkmanager ]]; then
+  export ANDROID_HOME="$HOME/Library/Android/sdk"
+  path+=("$ANDROID_HOME/cmdline-tools/latest/bin" "$ANDROID_HOME/platform-tools" "$ANDROID_HOME/emulator")
+fi
+
+if (( ! $+functions[omz] )) && [[ -r $HOME/.oh-my-zsh/oh-my-zsh.sh ]]; then # unless your ~/.zshrc has loaded it already
+  # zsh refuses completions from a folder that a group may write to, with a question at every start.
+  () { (( $# )) || fpath=("$HOMEBREW_PREFIX/share/zsh-completions" $fpath) } $HOMEBREW_PREFIX/share(NI)
+  export ZSH="$HOME/.oh-my-zsh"
+  ZSH_THEME=''
+  [[ -o monitor && -t 1 ]] && ZSH_THEME=powerlevel10k/powerlevel10k
+  plugins=(git aws sudo docker docker-compose)
+  source "$ZSH/oh-my-zsh.sh"
+  [[ -z $ZSH_THEME || ! -r $HOME/.p10k.zsh ]] || source "$HOME/.p10k.zsh"
+fi
+
+(( ! $+commands[mise] )) || eval "$(mise activate zsh)"
+
+alias lzd=lazydocker
+alias gc='git clone'
+alias dc='docker compose'
+alias eks=eksctl
+alias kube=kubectl
+
+# A Mac has python3 and no python. Outside a project both mean the Python 3.12 of the `tools` part.
+# A function and not a program, so that scripts still use their own Python.
+python() {
+  local interpreter=${commands[python]:-${commands[python3]:-}} dir=$PWD
+  if [[ -n ${VIRTUAL_ENV:-} ]]; then
+    interpreter="$VIRTUAL_ENV/bin/python"
+  elif [[ $interpreter == /usr/bin/* || $interpreter == $HOMEBREW_PREFIX/* || $interpreter == */mise/shims/* ]]; then
+    if (( ! $+commands[mise] )) || [[ -z $(mise current --quiet python 2>/dev/null) ]]; then
+      [[ ! -x $HOME/.local/share/venvs/dev312/bin/python ]] || interpreter="$HOME/.local/share/venvs/dev312/bin/python"
+      while (( $+commands[uv] )) && [[ $dir != / && $dir != $HOME ]]; do
+        if [[ -x $dir/.venv/bin/python || -f $dir/.python-version || -f $dir/pyproject.toml ]]; then
+          interpreter=$(uv python find --offline --no-python-downloads) || return
+          break
+        fi
+        dir=${dir:h}
+      done
+    fi
+  fi
+  [[ -n $interpreter ]] || { echo "python: not found; install it with: brew install python" >&2; return 127; }
+  "$interpreter" "$@"
+}
+python3() { python "$@"; }
+pip() { python -m pip "$@"; }
+pip3() { python -m pip "$@"; }
+
+for file in zsh-autosuggestions zsh-syntax-highlighting; do
+  [[ ! -r $HOMEBREW_PREFIX/share/$file/$file.zsh ]] || source "$HOMEBREW_PREFIX/share/$file/$file.zsh"
+done
+unset file

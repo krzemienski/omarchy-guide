@@ -51,3 +51,8 @@ rust_undo() { rust_has "$1" || return 0; marked "rust $1" || return 0; rustup -q
 with() { have "$1" || { later "$2" "$1, from the packages part,"; return 1; }; }
 
 pythons() { local v; for v in 3.10 3.11 3.12 3.13 3.14 3.15; do step "Python $v" python "$v"; done; }
+gotools() {
+  step "protoc-gen-go" gotool protoc-gen-go google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12
+  step "protoc-gen-go-grpc" gotool protoc-gen-go-grpc google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.6.2
+}
+rusts() { step "Rust, stable" rust stable; step "Rust 1.88.0" rust 1.88.0; }

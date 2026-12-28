@@ -36,10 +36,7 @@ steps() {
   fi
   if with npm "Node tools"; then while read -r item; do step "$item" npm "$item"; done < <(read_list tools/node); fi
   while IFS=$'\t' read -r name item url sha member; do step "$name $item" binary "$name" "$url" "$sha" "$member"; done < <(read_list tools/binaries)
-  if with go "protoc-gen-go"; then
-    step "protoc-gen-go" gotool protoc-gen-go google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12
-    step "protoc-gen-go-grpc" gotool protoc-gen-go-grpc google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.6.2
-  fi
-  if with rustup "Rust"; then step "Rust, stable" rust stable; step "Rust 1.88.0" rust 1.88.0; fi
+  if with go "protoc-gen-go"; then gotools; fi
+  if with rustup "Rust"; then rusts; fi
   step "bpytop, from the AUR" aur bpytop-git
 }
