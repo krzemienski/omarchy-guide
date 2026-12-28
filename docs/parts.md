@@ -49,7 +49,7 @@ A shortcut of yours on the same key gets the new meaning. `./setup.sh --dry-run 
 
 ## bar
 
-Four settings of Omarchy's own bar, made with `omarchy bar`, and the 12-hour clock for programs that ask for it. The cities are in [cities.json](../setup/files/omarchy/cities.json).
+Four settings of Omarchy's own bar, made with `omarchy bar`. The cities are in [cities.json](../setup/files/omarchy/cities.json).
 
 ## monitor
 
