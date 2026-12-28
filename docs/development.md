@@ -55,6 +55,19 @@ For people and coding agents who want to change something here. What each part d
 - Omarchy drops terminal settings and Lua files from a theme that was cloned. The store packages leave them out, so only the installer here gives `hyper-black` its exact terminal colours.
 - An open NVIDIA library keeps a laptop's second card awake, so the monitor lets go of a card that does nothing.
 - The Mac scripts must run in bash 3.2 with the plain tools of macOS. GitHub runs them on macOS 27; nobody has gone through the [checklist](mac-checklist.md) on a Mac of their own yet. What that machine taught: `defaults` words "not set" differently since macOS 27, Terminal names a profile after its file, `open` waits for as long as an app hangs in its start (use `start_app`), and `Pictures` and `pictures` are one name.
+- A new Omarchy has the package list of its installer, and `omarchy pkg add` installs from that list. So `up_to_date` in `setup/os/linux.sh` runs `omarchy update` before the first package; use it before anything else that installs one. The update has a terminal of its own, so its password does not count for ours: both are asked for at the start.
+- The order in `all_parts` matters: `themes` comes after `packages` and `agents`, because it is for the programs that are there by then.
+
+## A new machine
+
+Tests in a throwaway home cannot show that a new machine comes out right: every fault of that kind was invisible on a machine that had been in use. Before a release, or after a change to the order, the lists or an installer:
+
+1. Install the current Omarchy image in a virtual machine with a 1920x1200 screen, 16 GB of memory and an empty disk, and keep a copy of the disk from before the first change.
+2. Do what the README says, in a terminal on its desktop, and type the password. Not over SSH: what needs a terminal or the desktop would behave differently.
+3. No line may say FAILED. Restart; `./setup.sh --check` must find nothing.
+4. Start every program in the lists, put on every theme, press the keys in [SHORTCUTS.md](../gnome-ways/SHORTCUTS.md), and take the parts out again with `--remove`.
+
+Give the machine a network like a real one. With QEMU's own `user` network, uploads are so slow that GitHub ends a large `git` request with error 408; `passt` does not have that. Without a graphics card Omarchy switches animations, blur and shadows off.
 
 ## Tests
 
@@ -69,4 +82,4 @@ tools/hyper-themes/tests/test-install.sh    # the theme installer
 tools/agent-themes/test-install             # themes for the other agents
 ```
 
-They need no special machine. The Mac's own parts run in throwaway homes with stand-ins for `defaults`, `launchctl` and the rest (`tests/mac-stand-ins.py`). A throwaway `HOME` alone is no sandbox: the suites also unset every `XDG_*`, or the installers would follow those to your real settings. On every push GitHub also runs them on macOS 27 (`.github/workflows/mac.yml`), together with `tests/test-on-mac.sh`, which changes real macOS settings and therefore refuses to start anywhere else. Whether everything installs was tried in a clean Arch container with Omarchy's package list, and the desktop with real key presses in a virtual Omarchy. Neither is part of this repository. If you change a desktop piece, start with `--dry-run`, then try it in a virtual machine, or with the console rescue from the [README](../README.md#if-something-goes-wrong) at hand.
+They need no special machine. The Mac's own parts run in throwaway homes with stand-ins for `defaults`, `launchctl` and the rest (`tests/mac-stand-ins.py`). A throwaway `HOME` alone is no sandbox: the suites also unset every `XDG_*`, or the installers would follow those to your real settings. On every push GitHub also runs them on macOS 27 (`.github/workflows/mac.yml`), together with `tests/test-on-mac.sh`, which changes real macOS settings and therefore refuses to start anywhere else. The desktop was tried with real key presses in a virtual Omarchy, which is not part of this repository. If you change a desktop piece, start with `--dry-run`, then try it in a virtual machine, or with the console rescue from the [README](../README.md#if-something-goes-wrong) at hand.

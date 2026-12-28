@@ -18,7 +18,7 @@ cd ~/omarchy-guide
 ./setup.sh all           # or everything, also the large downloads
 ```
 
-If Omarchy itself is behind, as on every new machine, the setup runs `omarchy update` before it installs the first package.
+If Omarchy itself is behind, as on every new machine, the setup runs `omarchy update` before it installs the first package. It asks for your password twice at the start; after that you can leave it alone for the ten minutes or so that it takes.
 
 The download is about 1.3 GB on disk, nearly all of it the moving backgrounds, so give it a few minutes.
 
@@ -129,6 +129,7 @@ All of them, with what each key did before: [gnome-ways/SHORTCUTS.md](gnome-ways
 
 - A step that fails is named at the end, with the part it belongs to; the others go on.
 - If the desktop does not answer: press Ctrl+Alt+F3, log in, and run `~/.local/share/gnome-ways/gnome-ways undo --yes`. Then press Ctrl+Alt+F1 or F2.
+- The recommended parts were set up from start to end on a brand-new Omarchy 4.6.3, in a virtual machine, on 28 December 2026.
 - Tested with Omarchy 4.6.2 and 4.6.3, Hyprland 0.57.2 and Quickshell 0.3.2. `./gnome-ways/gnome-ways check` compares yours.
 
 ## Change it
