@@ -2,7 +2,7 @@
   "title": "omarchy-guide: Omarchy's keys, with Cmd in the place of Super",
   "rules": [
     {
-      "description": "omarchy-guide: Cmd+Space goes to the last app; hold Cmd to step on, with Shift back",
+      "description": "omarchy-guide: Cmd+Space: go to the last app; hold Cmd to step on, with Shift back",
       "manipulators": [
         {
           "type": "basic",
@@ -99,7 +99,7 @@
       ]
     },
     {
-      "description": "omarchy-guide: Cmd+Option+Shift+Space opens Spotlight",
+      "description": "omarchy-guide: Cmd+Option+Shift+Space: open Spotlight",
       "manipulators": [
         {
           "type": "basic",
@@ -128,7 +128,7 @@
       ]
     },
     {
-      "description": "omarchy-guide: A tap on Cmd opens Mission Control",
+      "description": "omarchy-guide: Tap Cmd: Mission Control, every window of the Space",
       "manipulators": [
         {
           "type": "basic",
@@ -181,7 +181,7 @@
       ]
     },
     {
-      "description": "omarchy-guide: Cmd+Left and Cmd+Right tile the window to a half",
+      "description": "omarchy-guide: Cmd+Left, Right: tile the window to the left or right half",
       "manipulators": [
         {
           "type": "basic",
@@ -232,7 +232,7 @@
       ]
     },
     {
-      "description": "omarchy-guide: Cmd+Up maximizes and Cmd+Down restores, except in Finder",
+      "description": "omarchy-guide: Cmd+Up, Down: maximize, restore; in Finder they keep their meaning",
       "manipulators": [
         {
           "type": "basic",
@@ -299,7 +299,7 @@
       ]
     },
     {
-      "description": "omarchy-guide: Cmd+Shift+Left and Right take the window to the next Space",
+      "description": "omarchy-guide: Cmd+Shift+Left, Right: take the window to the next Space",
       "manipulators": [
         {
           "type": "basic",
@@ -344,7 +344,7 @@
       ]
     },
     {
-      "description": "omarchy-guide: Cmd+PageUp and PageDown, and Ctrl+Option+Left and Right, change Space",
+      "description": "omarchy-guide: Cmd+PageUp, PageDown or Ctrl+Option+Left, Right: previous, next Space",
       "manipulators": [
         {
           "type": "basic",
@@ -485,7 +485,7 @@
       ]
     },
     {
-      "description": "omarchy-guide: Cmd+Home goes to the first Space",
+      "description": "omarchy-guide: Cmd+Home: go to the first Space",
       "manipulators": [
         {
           "type": "basic",
@@ -529,7 +529,7 @@
       ]
     },
     {
-      "description": "omarchy-guide: Option+F4 closes the window",
+      "description": "omarchy-guide: Option+F4: close the window",
       "manipulators": [
         {
           "type": "basic",
@@ -557,7 +557,7 @@
       ]
     },
     {
-      "description": "omarchy-guide: Home and End go to the start and end of the line, with Ctrl of the text, except in terminals",
+      "description": "omarchy-guide: Home, End: start, end of the line; with Ctrl, of the text; not in terminals",
       "manipulators": [
         {
           "type": "basic",

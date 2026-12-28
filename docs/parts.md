@@ -7,6 +7,8 @@ Every part can be installed, checked, previewed and removed on its own:
 ./setup.sh --dry-run PART   ./setup.sh --remove PART
 ```
 
+On a Mac most parts have the same name and do the same with other means: [mac.md](mac.md) says what differs.
+
 In a result, **yours** means that something of yours is already there, or that you changed it after the setup. It stays, also in an update. To get the setup's own value back, remove the part and install it again.
 
 ## packages

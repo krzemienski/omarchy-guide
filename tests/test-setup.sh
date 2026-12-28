@@ -195,6 +195,13 @@ done
 # Homebrew names that are something else (amp is an editor, grok a regex tool), or are gone; and foreign taps by the formula only
 is "no wrong names in the Brewfiles" "$(grep -nE '^[^#]*"(amp|grok|gemini-cli|cursor|hyper|alacritty)"|^tap ' setup/lists/mac/*.Brewfile)" ""
 is "foreign formulas are trusted one by one" "$(grep -hE '^(brew|cask) "[^"]*/' setup/lists/mac/*.Brewfile | grep -vc 'trusted: true')" 0
+for file in setup/mac/parts/*.sh; do
+  part=$(basename "$file" .sh)
+  is "$part is described for a Mac" "$(grep -c "^### $part\$" docs/mac.md) $(grep '^all_parts=' setup/os/mac.sh | grep -cw "$part")" "1 1"
+done
+is "every part of a Mac has a file" "$(for part in $(grep '^all_parts=' setup/os/mac.sh | tr -d '()' | cut -d= -f2); do [[ -e setup/mac/parts/$part.sh ]] || echo "$part"; done)" ""
+# the table of keys says what the rules say
+is "the keys of a Mac in the documentation" "$(awk -F' [|] ' '/[|] Karabiner-Elements/ && /^[|] [A-Z]/ && NF == 4 { sub(/^[|] /, "", $1); print $1 ": " $2 }' docs/mac.md)" "$(jq -r '.rules[].description | ltrimstr("omarchy-guide: ")' setup/files/mac/karabiner-rules.json)"
 is "claude plugins: the number in the text" "$(grep -c @ setup/lists/claude-plugins)" "$(grep -oE '[0-9]+ Claude Code plugins' setup/parts/agents.sh | cut -d' ' -f1)"
 is "library: the number in the text" "$(grep -vc '^#' setup/lists/community-themes.tsv)" "$(grep -oE '^about="[0-9]+' setup/parts/library.sh | cut -d'"' -f2)"
 broken=$(git ls-files '*.md' | while read -r f; do

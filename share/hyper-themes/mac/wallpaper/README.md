@@ -1,30 +1,27 @@
 # Desktop video on a Mac
 
-**Not run on a Mac.** Everything here was written on Linux. `bash -n` and shellcheck pass
-on the two scripts, the plist template parses, the Swift file was syntax-checked with
-`swiftc -parse` on Linux (which does not resolve AppKit or AVFoundation), and every API
-was looked up in Apple's documentation. Nothing was compiled or run against macOS.
+A small player that shows a looping video as the desktop picture, on every display and every Space, under the icons.
+`./setup.sh themes` and `install-mac.sh --live-wallpaper --activate` build it on your Mac and start it at every login.
 
-Files: `HyperWallpaper.swift` (the player), `build.sh`, `wallpaper-ctl.sh`,
-`com.hyper-themes.wallpaper.plist.template`.
+Files: `HyperWallpaper.swift` (the player), `build.sh`, `wallpaper-ctl.sh`, `com.hyper-themes.wallpaper.plist.template`,
+and `window-check.swift`, which only the tests on GitHub use.
 
 ```bash
-xcode-select --install                    # once, if swiftc is missing
-./build.sh ~/.local/hyper                 # -> ~/.local/hyper/hyper-wallpaper
+./build.sh ~/.local/hyper                 # -> ~/.local/hyper/hyper-wallpaper (needs Apple's Command Line Tools)
 ~/.local/hyper/hyper-wallpaper LOOP.mp4   # try it, Ctrl-C quits
 ./wallpaper-ctl.sh start ~/.local/hyper/hyper-wallpaper /abs/path/LOOP.mp4
+./wallpaper-ctl.sh status                 # playing, ended, or not there
 ./wallpaper-ctl.sh stop                   # off for this session
-./wallpaper-ctl.sh remove                 # off and the agent file deleted
+./wallpaper-ctl.sh remove                 # off and the login item deleted
 ```
 
-The player puts one window per screen just above the system wallpaper and below the
-desktop icons, on every Space, ignoring the mouse; it is muted, pauses while the screens
-sleep and in Low Power Mode, and does not touch the Desktop and Screen Saver setting.
-Options: `--fit` (letterbox instead of fill), `--pause-when-covered` (off by default: it
-relies on window occlusion reports for a desktop-level window, which are unverified),
-`--play-on-battery-saver`.
+It is silent, takes no clicks and never keeps the display awake. It pauses while the displays or the Mac sleep, while the
+screen is locked, for another user, in Low Power Mode, on battery, and under a window that covers a whole display.
+`--play-on-battery` and `--play-when-covered` switch two of these off, `--fit` shows the whole picture instead of filling
+the display, and `--status` prints once a second what it does and why it pauses.
 
-First things to check on a real Mac: the build compiles; the video sits behind the icons
-and not over them; it follows you across Spaces and appears on a second display;
-pausing on screen sleep and Low Power Mode; Activity Monitor shows low CPU for a 4K H.264
-loop (decoding is shared by all screens).
+The lock screen and Mission Control's small pictures show the still, because macOS lets no window in there.
+
+What has been tried: it type-checks on Linux against stand-ins for Apple's classes, and its scripts run there against a
+stand-in for launchd. `tests/test-on-mac.sh` is written to build and run it on GitHub's macOS 27. How it looks, on a second display, after sleep and on battery, is on the
+[checklist for a real Mac](../../../../docs/mac-checklist.md).

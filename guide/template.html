@@ -108,6 +108,7 @@ section > * { min-width: 0; }
 .do { min-height: 44px; padding: 0 16px; background: var(--a); color: #000; border: 0; font: 600 var(--s2)/1 var(--mono); font-stretch: 87.5%; }
 .plain { min-height: 44px; padding: 0 14px; background: none; border: 1px solid var(--line); font-size: var(--s2); }
 .plain:hover { border-color: var(--a); }
+.plain[aria-pressed="true"] { border-color: var(--text); color: var(--text); background: var(--panel); }
 .tools { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* scenes */
@@ -195,17 +196,18 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: s
 
 <section class="wrap" id="shortcuts">
   <div class="lead"><h2>Every shortcut</h2><p>The keys once every piece of the desktop part is on. A piece you leave out gives its keys back.</p></div>
+  <div class="tools" role="group" aria-label="Which keyboard"><button class="plain" type="button" id="k-omarchy" aria-pressed="true">Omarchy</button><button class="plain" type="button" id="k-mac" aria-pressed="false">Mac</button></div>
   <input class="find" id="find" type="search" placeholder="workspace, overview, Super+Left" aria-label="Search the shortcuts">
-  <div class="scroll"><table><thead><tr><th>To do this</th><th>Press</th><th>Piece</th><th>In GNOME</th></tr></thead><tbody id="keys"></tbody></table></div>
+  <div class="scroll"><table><thead><tr><th>To do this</th><th>Press</th><th id="k-with">Piece</th><th id="k-there">In GNOME</th></tr></thead><tbody id="keys"></tbody></table></div>
   <p class="none" id="none" hidden>No shortcut has that word. Try the name of a key, or “window”.</p>
 </section>
 
 <section class="wrap" id="install">
-  <div class="lead"><h2>Install, check, undo</h2><p>You need Omarchy 4, installed and logged in once. Run it in a terminal, because it asks for your password.</p></div>
+  <div class="lead"><h2>Install, check, undo</h2><p>You need Omarchy 4, installed and logged in once, or a Mac with an Apple chip, macOS 27 and <a href="https://brew.sh">Homebrew</a>. Run it in a terminal, because it asks for your password.</p></div>
   <div class="two">
     <ol class="steps">
       <li><h3>Get it</h3><pre>git clone https://github.com/krzemienski/omarchy-guide ~/omarchy-guide
-cd ~/omarchy-guide</pre></li>
+cd ~/omarchy-guide</pre><p>On a Mac, without the videos. The one that plays is fetched later.</p><pre id="mac-clone"></pre></li>
       <li><h3>Look first</h3><p>This says what would happen and changes nothing.</p><pre id="cmd1"></pre></li>
       <li><h3>Set it up</h3><p>If it stops halfway, run it again. What is already right is left alone.</p><pre id="cmd2"></pre></li>
       <li><h3>Compare at any time</h3><p>“Yours” in the result marks something you had or changed. It stays.</p><pre>./setup.sh --check</pre></li>
@@ -350,8 +352,14 @@ $("copy").onclick = async () => {
 
 /* shortcuts */
 const norm = s => s.toLowerCase().replace(/\s*\+\s*/g, "+");
-$("keys").append(...D.keys.map(([a, now, piece, gnome]) => { const r = el("tr", {}, ...[a, now, piece, gnome].map(t => el("td", { textContent: t.replace(/`(?=[a-z])|(?<=[a-z"])`/g, "") }))); r.dataset.t = norm(r.textContent); return r; }));
-$("find").oninput = () => { const w = norm($("find").value).split(/\s+/); let n = 0; for (const r of $("keys").children) { r.hidden = !w.every(x => r.dataset.t.includes(x)); n += !r.hidden; } $("none").hidden = n > 0; };
+const search = () => { const w = norm($("find").value).split(/\s+/); let n = 0; for (const r of $("keys").children) { r.hidden = !w.every(x => r.dataset.t.includes(x)); n += !r.hidden; } $("none").hidden = n > 0; };
+function keysOf(which) {
+  const mac = which === "mac"; $("k-mac").setAttribute("aria-pressed", mac); $("k-omarchy").setAttribute("aria-pressed", !mac);
+  $("k-with").textContent = mac ? "With" : "Piece"; $("k-there").textContent = mac ? "On Omarchy" : "In GNOME"; $("find").placeholder = mac ? "Space, window, Cmd+Left" : "workspace, overview, Super+Left";
+  $("keys").replaceChildren(...(mac ? D.mac : D.keys).map(cells => { const r = el("tr", {}, ...cells.map(t => el("td", { textContent: t.replace(/`(?=[a-z])|(?<=[a-z"])`/g, "") }))); r.dataset.t = norm(r.textContent); return r; })); search();
+}
+for (const k of ["omarchy", "mac"]) $("k-" + k).onclick = () => { keep.set("keys", k); keysOf(k); };
+$("find").oninput = search; keysOf(keep.get("keys") || (/Mac/.test(navigator.platform) ? "mac" : "omarchy")); $("mac-clone").textContent = D.macClone;
 
 /* afterwards */
 const done = new Set(list(keep.get("done")) || []);

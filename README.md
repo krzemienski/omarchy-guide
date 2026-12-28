@@ -34,6 +34,19 @@ To choose for yourself:
 ./setup.sh library                        # a part that is not in the recommended set
 ```
 
+### On a Mac
+
+A Mac with an Apple chip and macOS 27 takes the same setup, with Cmd in the place of Super. Install [Homebrew](https://brew.sh) first. This gets the repository without its videos, 120 MB in place of 1.3 GB; the one that will play is fetched later.
+
+```bash
+git clone --depth 1 --filter=blob:none --no-checkout https://github.com/krzemienski/omarchy-guide
+cd omarchy-guide
+git sparse-checkout set --no-cone '/*' '!*.mp4'
+git checkout main
+```
+
+Then the same two steps: `./setup.sh --dry-run`, and `./setup.sh`. For the keys, macOS asks you for one far-reaching permission; without it everything else still works. What is different, every key, and the permissions in plain words: [docs/mac.md](docs/mac.md). It has not been through the [checklist on a real Mac](docs/mac-checklist.md) yet.
+
 ## The parts
 
 | Part | What you get |
@@ -108,7 +121,7 @@ All of them, with what each key did before: [gnome-ways/SHORTCUTS.md](gnome-ways
 | [![mono](share/hyper-themes/media/hyper-mono/01-tesseract.webp)](docs/themes.md#hyper-mono) | [![lagoon](share/hyper-themes/media/hyper-lagoon/01-jellyfish.webp)](docs/themes.md#hyper-lagoon) |
 | **`hyper-mono`** white and silver | **`hyper-lagoon`** deep-sea teal and coral |
 
-[Every theme on a desktop, and all 37 moving backgrounds](docs/themes.md). `omarchy theme set hyper-violet` switches, `omarchy theme bg next` shows the next background. They also work [on a Mac](share/hyper-themes/README.md#install-on-a-mac).
+[Every theme on a desktop, and all 37 moving backgrounds](docs/themes.md). `omarchy theme set hyper-violet` switches, `omarchy theme bg next` shows the next background. They also work [on a Mac](docs/mac.md#themes).
 
 ## If something goes wrong
 

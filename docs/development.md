@@ -5,7 +5,7 @@ For people and coding agents who want to change something here. What each part d
 ## Where to start
 
 - The setup: [setup.sh](../setup.sh), the kinds of step in [setup/lib.sh](../setup/lib.sh), and one file per part in `setup/parts/`. A part lists its steps once. The same line installs, checks, previews and undoes, so the four cannot drift apart.
-- What differs between Omarchy and a Mac is in `setup/os/linux.sh` and `setup/os/mac.sh`; `setup/lib.sh` loads one of them by `uname`. The Mac's parts are in `setup/mac/parts/`, with the same name where the purpose is the same, its lists in `setup/lists/mac/` and its files in `setup/files/mac/`. A Linux file is never changed for the Mac's sake.
+- What differs between Omarchy and a Mac is in `setup/os/linux.sh` and `setup/os/mac.sh`; `setup/lib.sh` loads one of them by `uname`. The Mac's parts are in `setup/mac/parts/`, with the same name where the purpose is the same, its lists in `setup/lists/mac/` and its files in `setup/files/mac/`. What both use is in `setup/kinds/`. A Linux file is never changed for the Mac's sake: `for_here` in `setup/os/mac.sh` puts the few words that differ into a shared file on the way, so there is no second copy to keep in step.
 - To add a program, add a line to a list in `setup/lists/`. To add a part, add a file in `setup/parts/` and its name to `all_parts`, and describe it in the README and in [parts.md](parts.md); a test looks for both.
 - The desktop pieces and their safety net: [gnome-ways/gnome-ways](../gnome-ways/gnome-ways). A piece is one Lua file, plus its list of keys in `gnome-ways/pieces/`.
 - Colours: `share/hyper-themes/palettes/`. Everything else in `share/hyper-themes` that carries a colour is generated, except the Ghostty shaders, and `python3 tools/hyper-themes/generate.py --check` fails when a generated file was edited by hand.
@@ -41,6 +41,8 @@ For people and coding agents who want to change something here. What each part d
 
 **One engine for both systems.** A separate Mac installer would need its own records and its own undo, and that is where almost every fault found in review has been.
 
+**The keys of a Mac are merged by name.** Each Karabiner rule of ours has a description that starts with `omarchy-guide:`, and `setup/karabiner.jq` knows by it which are ours, in every profile. Putting back a copy of the whole file would drop the rules you added later. The key table in [mac.md](mac.md#keys) is compared with those descriptions by a test, and the guide reads it from there.
+
 **A value that is set but not in force yet is `waiting`.** macOS lets some settings count only after a dialog or a new login. Taking the old reading for a choice of the user's would leave the setting alone for ever.
 
 ## What the platform forces
@@ -67,4 +69,4 @@ tools/hyper-themes/tests/test-install.sh    # the theme installer
 tools/agent-themes/test-install             # themes for the other agents
 ```
 
-They need no special machine. On every push GitHub also runs them on macOS 27 (`.github/workflows/mac.yml`), together with `tests/test-on-mac.sh`, which changes real macOS settings and therefore refuses to start anywhere else. Whether everything installs was tried in a clean Arch container with Omarchy's package list, and the desktop with real key presses in a virtual Omarchy. Neither is part of this repository. If you change a desktop piece, start with `--dry-run`, then try it in a virtual machine, or with the console rescue from the [README](../README.md#if-something-goes-wrong) at hand.
+They need no special machine. The Mac's own parts run in throwaway homes with stand-ins for `defaults`, `launchctl` and the rest (`tests/mac-stand-ins.py`). A throwaway `HOME` alone is no sandbox: the suites also unset every `XDG_*`, or the installers would follow those to your real settings. On every push GitHub also runs them on macOS 27 (`.github/workflows/mac.yml`), together with `tests/test-on-mac.sh`, which changes real macOS settings and therefore refuses to start anywhere else. Whether everything installs was tried in a clean Arch container with Omarchy's package list, and the desktop with real key presses in a virtual Omarchy. Neither is part of this repository. If you change a desktop piece, start with `--dry-run`, then try it in a virtual machine, or with the console rescue from the [README](../README.md#if-something-goes-wrong) at hand.

@@ -1,8 +1,7 @@
 # Hyper themes
 
 Ten flat-black themes with one bright colour each, for the Omarchy desktop, Ghostty, Oh My Pi
-(`omp`), Claude Code and VS Code. They also install on a Mac (all but the desktop part, plus the
-desktop picture). Every theme comes in two kinds:
+(`omp`), Claude Code and VS Code. On a Mac they also dress macOS itself, its terminals and more agents. Every theme comes in two kinds:
 
 - **animated** (`hyper-ember`): backgrounds with a video loop, and a Ghostty shader.
 - **plain** (`hyper-ember-plain`): the same colours with no video: a flat black background plus
@@ -73,35 +72,27 @@ not made yet, the animated install says so and stops; `--plain` works without th
 
 ## Install on a Mac
 
-There is nothing to build for the themes. Copy the folder to the Mac in any way you like, for
-example from the Linux machine:
+`./setup.sh themes` in the root of this repository does all of this and remembers it: [docs/mac.md](../../docs/mac.md#themes). The installer also works by itself:
 
 ```bash
-rsync -a share/ my-mac.local:hyper/share/        # or AirDrop, a USB stick, a zip file
-```
-
-Then, in Terminal on the Mac:
-
-```bash
-cd hyper/share/hyper-themes
 bash install-mac.sh --dry-run                       # look first
 bash install-mac.sh --theme hyper-violet --activate # install one theme and switch to it
+bash install-mac.sh --theme hyper-violet --with system --live-wallpaper --activate # macOS's colours and the moving wallpaper too
 ```
 
-It runs with the bash that comes with macOS (3.2) and the normal macOS tools. The parts are
-`ghostty`, `omp`, `claude`, `vscode` and `wallpaper`; the options are the same as above. Without `--only` it
-uses the apps it finds. A few Mac details:
+It runs with the bash that comes with macOS (3.2) and the normal macOS tools. Without `--only` it uses the apps it finds:
+`ghostty`, `kitty`, `iterm2`, `terminal`, `omp`, `claude`, `vscode`, `opencode`, `codex`, `qwen`, `hermes`, `aider` and
+`wallpaper`. Only when you name it, `system` sets dark mode, the nearest of Apple's eight accent colours, and the exact
+highlight and folder colours. A few details:
 
 - Ghostty reads `~/.config/ghostty`. A config in `~/Library/Application Support/com.mitchellh.ghostty`
-  is read after it and wins, so `--activate` edits whichever file holds your `theme` line.
-- VS Code: if `code` is not on your PATH, the installer finds it inside the app,
-  `/Applications/Visual Studio Code.app`.
-- `wallpaper` puts the still pictures in `~/Library/Application Support/hyper-themes/`. With
-  `--activate` the first still becomes the desktop picture, through `osascript`. macOS may ask once
-  to let Terminal control System Events.
-- A moving desktop is a separate choice. `--live-wallpaper` builds the small Swift player in
-  `mac/wallpaper/` (needs the Xcode command line tools) and copies the loops, but it does not start
-  anything; the command to try it, and to keep it on at login, is printed. See `mac/wallpaper/README.md`.
+  is read after it and wins, so `--activate` edits whichever file holds your `theme` line. An open Ghostty reloads.
+- Terminal imports the profile once and makes it the default. iTerm2 lists the profile; you choose it once by hand.
+- VS Code: if `code` is not on your PATH, the installer finds it inside the app.
+- `wallpaper` puts the stills in `~/Library/Application Support/hyper-themes/`. With `--activate` the first one becomes
+  the picture of every desktop in view, and `--uninstall` puts each display's earlier one back.
+- `--live-wallpaper` builds the small Swift player in [mac/wallpaper](mac/wallpaper/README.md) and plays the theme's first
+  loop at every login. `--plain --activate` ends it.
 
 ## Switching, and plain against animated
 
@@ -158,14 +149,9 @@ tools/theme-store/publish.sh --owner YOUR-GITHUB-LOGIN          # says what it w
 
 ## What has not been tried on a real Mac
 
-Everything on the Mac side was checked on Linux only:
-
-- `install-mac.sh` ran under real bash 3.2 (the public `bash:3.2` container image), with stand-ins
-  for `osascript`, `code` and `omp`. That image uses BusyBox tools, not the BSD tools of macOS. The
-  script uses only plain options of `sed`, `awk`, `cp`, `grep`, `cksum` and `mktemp`, but it has not run on BSD tools.
-- Not tried: the real `osascript` picture change and restoring the old picture, finding `code` in
-  the app bundle, Ghostty's `Application Support` precedence and shaders on macOS, VS Code on macOS,
-  and the Swift player, which has never been compiled.
+The Mac side runs under bash 3.2 with stand-ins for Apple's commands, and `tests/test-on-mac.sh` is written to run it on
+GitHub's macOS 27. How it looks, on a second display, on battery and after sleep, is on the
+[checklist](../../docs/mac-checklist.md), which nobody has gone through yet.
 
 ## Credits
 

@@ -108,6 +108,17 @@ def shortcuts():
     return out
 
 
+def mac_keys():
+    table = (ROOT / "docs/mac.md").read_text().split("\n## Keys\n")[1].split("\n## ")[0]
+    cells = [[c.strip() for c in line.strip("|").split("|")] for line in table.splitlines() if line.startswith("| ")]
+    return [[does[0].upper() + does[1:], press, tool, omarchy] for press, does, omarchy, tool in cells[1:]]
+
+
+def mac_clone():
+    blocks = (ROOT / "README.md").read_text().split("```bash\n")[1:]
+    return next(b for b in blocks if "--filter=blob:none" in b).split("```")[0].strip()
+
+
 def themes(media):
     out = []
     listed = (ROOT / "docs/themes.md").read_text()
@@ -156,7 +167,7 @@ def main():
     ap.add_argument("--site", type=Path)
     a = ap.parse_args()
     pic = lambda n: "data:image/jpeg;base64," + base64.b64encode((ROOT / "docs/images" / n).read_bytes()).decode()
-    data = {"parts": parts(), "keys": shortcuts(), "themes": themes(a.media), "after": after(), "repo": REPO}
+    data = {"parts": parts(), "keys": shortcuts(), "mac": mac_keys(), "macClone": mac_clone(), "themes": themes(a.media), "after": after(), "repo": REPO}
     page = (ROOT / "guide/template.html").read_text()
     page = page.replace("@@OVERVIEW@@", pic("overview.jpg")).replace("@@MONITOR@@", pic("monitor.jpg"))
     page = page.replace("@@DATA@@", json.dumps(data, ensure_ascii=False).replace("<", "\\u003c"))
@@ -167,7 +178,7 @@ def main():
         (a.site / "index.html").write_text(HEAD + top + "</style>\n</head>\n<body>" + body + "</body>\n</html>\n")
         (a.site / "preview.png").write_bytes((ROOT / "share/hyper-themes/previews/hyper-black.png").read_bytes())
         (a.site / ".nojekyll").touch()
-    print(f"{a.out}: {len(page) / 1e6:.1f} MB, {len(data['parts'])} parts, {len(data['keys'])} shortcuts, {sum(len(t['scenes']) for t in data['themes'])} scenes")
+    print(f"{a.out}: {len(page) / 1e6:.1f} MB, {len(data['parts'])} parts, {len(data['keys'])} shortcuts and {len(data['mac'])} for a Mac, {sum(len(t['scenes']) for t in data['themes'])} scenes")
 
 
 main()
