@@ -74,25 +74,19 @@ mkdir -p ~/.codex ~/.config/opencode; T1=$(defaults read com.apple.Terminal "Def
 profiles() { defaults export com.apple.Terminal - | plutil -extract "Window Settings" xml1 -o - - | grep -cE '<key>Hyper [A-Z][a-z]+( [0-9]+)?</key>'; }
 setup --yes themes; is "themes: nothing failed" "$code $(results FAILED)" "0 "
 is "themes: Terminal has the profile once, as its default" "$(profiles) $(defaults read com.apple.Terminal "Default Window Settings")" "1 Hyper Black"
-if [[ $(profiles) != 1 ]]; then # what Terminal has and shows instead
-  names() { defaults export com.apple.Terminal - | python3 -c 'import plistlib,sys; d=plistlib.loads(sys.stdin.buffer.read()); print(sorted(d.get("Window Settings", {})), {k: v for k, v in d.items() if isinstance(v, (str, int))})'; }
-  echo "profiles: $(names)"
-  limited 60 osascript -e 'tell application "System Events" to get entire contents of every window of process "Terminal"' 2>&1 | tr ',' '\n' | grep -v 'text area' | cut -c1-300 | head -60
-  limited 60 osascript -e 'tell application "System Events" to get name of every window of every process whose background only is false' 2>&1
-  limited 90 log show --last 1m --style compact --predicate 'process == "Terminal" AND messageType >= 16' 2>&1 | tail -n 30 | cut -c1-300
-  killall Terminal; sleep 3
-  defaults export com.apple.Terminal - | python3 -c 'import plistlib,sys; d=plistlib.loads(sys.stdin.buffer.read()); d.setdefault("Window Settings", {})["Hyper Test"]=dict(plistlib.load(open(sys.argv[1],"rb")), name="Hyper Test"); sys.stdout.buffer.write(plistlib.dumps(d))' share/hyper-themes/terminal/hyper-black.terminal | defaults import com.apple.Terminal -
-  open -g -a Terminal; sleep 8; echo "written by hand, Terminal open: $(names)"; killall Terminal; sleep 3; echo "and closed: $(names)"
-fi
+[[ $(profiles) == 1 ]] || defaults export com.apple.Terminal - | python3 -c 'import plistlib,sys; print("profiles:", *sorted(plistlib.loads(sys.stdin.buffer.read()).get("Window Settings", {})), sep="\n  ")'
 setup --check themes; is "themes: a check is content" "$code" 0
 setup --yes themes; is "themes: no second profile" "$(profiles)" 1
 setup --yes --remove themes; is "themes: the earlier profile and accent are back" "$code $(defaults read com.apple.Terminal "Default Window Settings" 2>/dev/null) $(defaults read NSGlobalDomain AppleAccentColor)" "0 $T1 5"
+is "themes: and the profile is gone" "$(profiles)" 0
 
 # The moving wallpaper: built here, on real displays, under the real launchd.
 W=share/hyper-themes/mac/wallpaper; live="$HOME/Library/Application Support/hyper-themes/live"
 picture() { limited 60 osascript -e 'tell application "System Events" to get picture of desktop 1'; }
 odd="$T/a \"b\" & \$(touch pwned).png"; cp share/hyper-themes/backgrounds/hyper-ice/*crystal.png "$odd"
-limited 60 osascript -e 'on run argv' -e 'set f to POSIX file (item 1 of argv)' -e 'tell application "System Events" to tell every desktop to set picture to f' -e 'end run' "$odd"; before=$(picture); echo "the earlier picture: $before"
+limited 60 osascript -e 'on run argv' -e 'set f to POSIX file (item 1 of argv)' -e 'tell application "System Events" to tell every desktop to set picture to f' -e 'end run' "$odd"
+for _ in 1 2 3 4 5 6 7 8 9 10; do before=$(picture); [[ $before != *"${odd##*/}" ]] || break; sleep 1; done # macOS answers with the one before for a moment
+is "wallpaper: a picture of your own is on" "${before##*/}" "${odd##*/}"; echo "the earlier picture: $before"
 moving() { limited 300 /bin/bash share/hyper-themes/install-mac.sh --theme "$1" --only wallpaper --live-wallpaper --activate; }
 videos() { find share -name '*.mp4' | grep -c .; }
 git sparse-checkout set --no-cone '/*' '!*.mp4' # an earlier test may have fetched it

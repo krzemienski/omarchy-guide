@@ -213,7 +213,7 @@ test_themes() {
 import os, plistlib, sys
 f = os.path.expanduser("~/Library/Preferences/com.apple.Terminal.plist")
 d, p = plistlib.load(open(f, "rb")), plistlib.load(open(sys.argv[1], "rb"))
-d["Window Settings"][p["name"]] = p
+d["Window Settings"][os.path.basename(sys.argv[1])[:-9]] = p # as macOS 27 does it, whatever name is in the file
 plistlib.dump(d, open(f, "wb"))
 P
   stub open "echo \"open \$*\" >>\"\$HOME/ran.log\"; case \"\$1\" in *.terminal) $python -I -S $T/import.py \"\$1\" ;; esac"
