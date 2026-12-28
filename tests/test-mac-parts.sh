@@ -153,6 +153,14 @@ test_desktop() {
   is "and macOS has its earlier values, also none where there was none" "$(prefs | cmp - "$T/prefs" && echo same)" same
   cp "$T/k" "$k"; real --yes desktop; rm -f "$HOME/.local/state/omarchy-setup/json/karabiner.ours"; real --yes --remove desktop
   is "a run that was cut short before its record can be undone too" "$(jq -S . "$k" | cmp - <(jq -S . "$T/k") && echo same)" same
+  # a list of shortcuts that cannot be read is never replaced by an empty one
+  cat >"$T/stubs/plutil" <<S
+#!/bin/sh
+case "\$1 \$2" in "-extract AppleSymbolicHotKeys"*) exit 1 ;; esac
+exec $python -I -S $repo/tests/mac-stand-ins.py plutil "\$@"
+S
+  defaults export com.apple.symbolichotkeys - >"$T/hot"; real --yes desktop; is "shortcuts that cannot be read stay as they are" "$(($(count FAILED) >= 13)) $(defaults export com.apple.symbolichotkeys - | cmp - "$T/hot" && echo same)" "1 same"
+  stub plutil "exec $python -I -S $repo/tests/mac-stand-ins.py plutil \"\$@\""; real --yes --remove desktop
   printf '// a comment\n{}' >"$k"; real --yes desktop; is "a file with comments is left alone" "$(cat "$k") $(count FAILED)" "// a comment
 {} 1"
 }
@@ -224,6 +232,9 @@ P
   real --yes --remove themes; [[ $code == 0 ]] || cat "$T/out"
   is "removing brings back what was there before the first theme" "$code $(state_of | diff - "$T/before" && echo same)" "0 same"
   is "and leaves no file" "$(find "$HOME" -name '*hyper-*' -type f ! -name '*backup*' ! -path '*/.local/state/*')" ""
+  theme --theme hyper-gold --only terminal --activate
+  defaults export $t - | "$python" -I -c 'import plistlib,sys; d=plistlib.loads(sys.stdin.buffer.read()); d["Window Settings"]["Hyper Gold"]["columnCount"]=120; sys.stdout.buffer.write(plistlib.dumps(d))' >"$T/term"; defaults import $t - <"$T/term"
+  theme --uninstall --only terminal; is "a Terminal profile that you changed stays" "$(defaults export $t - | grep -c columnCount) $(defaults read $t "Default Window Settings") $(said 'you changed the profile "Hyper Gold"')" "1 Basic 1"
   n=$(grep -c USR2 "$HOME/ran.log"); GHOSTTY=1.1.3 theme --theme hyper-gold --only ghostty --activate; is "an old Ghostty, which the signal would end, gets none" "$(grep -c USR2 "$HOME/ran.log")" "$n"
 }
 
@@ -294,6 +305,22 @@ no"
   is "a picture that you chose since stays" "$(cat "$pics")" "1	/mine/now.png
 7	$HOME/Pictures/second.png"
   is "everything of the player is gone; stills that were shown stay, and it says so" "$([[ -e $live/hyper-wallpaper || -e $plist ]] && echo there) $(find "$live" -type f 2>/dev/null) $(find "$HOME/Library/Application Support/hyper-themes" -name '*.png' | grep -c .) $(said 'other Spaces may still show it')" "  3 3"
+  # what must never cost you your picture
+  rm -rf "$HOME/.local/state/hyper-themes"; cp "$T/pics" "$pics"; cp "$T/stubs/osascript" "$T/osascript"
+  still() { theme --theme "$1" --only wallpaper --activate; }
+  cat >"$T/stubs/osascript" <<S
+#!/bin/sh
+case "\$*" in *"set picture of d to f"*) "$T/osascript" "\$@"; exit 1 ;; *) exec "$T/osascript" "\$@" ;; esac
+S
+  still hyper-ember; is "a switch that macOS does not confirm is a failure" "$code" 1
+  cp "$T/osascript" "$T/stubs/osascript"; still hyper-ember; is "it is tried again" "$code" 0
+  theme --uninstall --only wallpaper; is "and your pictures still come back" "$code $(cmp "$pics" "$T/pics" && echo same)" "0 same"
+  still hyper-ember; : >"$HOME/between.png"; printf '1\t%s\n7\t%s\n' "$HOME/between.png" "$(sed -n 's/^7	//p' "$pics")" >"$T/swap"; swap "$pics"
+  still hyper-gold; theme --uninstall --only wallpaper; is "a picture chosen between two themes is the one that comes back" "$(cut -f2 "$pics" | paste -sd' ' -)" "$HOME/between.png $HOME/Pictures/second.png"
+  still hyper-ember; cp "$pics" "$T/both"; sed 1q "$T/both" >"$T/swap"; swap "$pics"; theme --uninstall --only wallpaper
+  sed -n 2p "$T/both" >"$T/swap"; swap "$pics"; theme --uninstall --only wallpaper; is "a display that was away gets its picture on the next run" "$(cat "$pics")" "7	$HOME/Pictures/second.png"
+  still hyper-ember; stub osascript 'exit 1'; theme --uninstall --only wallpaper; is "without an answer from macOS the record is kept" "$code $(grep -c '^prior_7=' "$HOME/.local/state/hyper-themes/active.wallpaper")" "1 1"
+  cp "$T/osascript" "$T/stubs/osascript"
   # a clone without the videos, as the README has it
   local up=$T/up c=$T/clone g="git -c user.name=t -c user.email=t@localhost"
   git init -q -b main "$up"; mkdir -p "$up/share/hyper-themes/backgrounds/hyper-ember/loops"; : >"$up/share/hyper-themes/backgrounds/hyper-ember/01-a.png"
@@ -328,8 +355,9 @@ S
   echo dead >"$HOME/launchd.job"; real --check ai; is "an Ollama that has ended does not pass" "$code $(count differs)" "1 1"
   real --yes ai; is "and is started again" "$code" 0
   real --yes --remove ai; is "removing stops it and takes only our models" "$code $(cat "$HOME/models") $(ls "$plist" "$HOME/launchd.job" "$HOME/.local/bin/claude-local" 2>/dev/null)" "0 mine:1b "
-  touch "$HOME/other"; real --yes ai; is "another Ollama is named and left alone" "$code $(said 'already answers on port 11434 (com.ollama)') $(cat "$HOME/models") $(ls "$plist" 2>/dev/null)" "0 1 mine:1b "
-  rm "$HOME/other"; stub sysctl 'echo 8589934592'; real --dry-run ai; is "with 8 GB no model is pulled, and the context is shorter" "$(count skipped) $(said '32k context')" "1 1"
+  touch "$HOME/other"; real --yes ai; is "another Ollama is named and left alone" "$code $(said '^  yours .*an Ollama of your own (com.ollama)') $(cat "$HOME/models") $(ls "$plist" 2>/dev/null)" "0 1 mine:1b "
+  rm "$HOME/other"; mkdir "$T/apps/Ollama.app"; real --yes ai; is "also one that does not run now" "$code $(said 'Ollama of your own (its app)') $(ls "$plist" 2>/dev/null)" "0 1 "; rmdir "$T/apps/Ollama.app"
+  stub sysctl 'echo 8589934592'; real --dry-run ai; is "with 8 GB no model is pulled, and the context is shorter" "$(count skipped) $(said '32k context')" "1 1"
 }
 
 test_dictation() {

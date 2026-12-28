@@ -62,7 +62,7 @@ jobs:
           brew install -q gitleaks
           /bin/bash tools/check-private.sh
           printf 'aws_secret_access_key = "%s%s"\n' 'wJalrXUtnFEMI7K7MDENG' 'bPxRfiCYzR8kQ2vTnLw' >docs/planted.txt
-          ! /bin/bash tools/check-private.sh
+          if /bin/bash tools/check-private.sh; then echo "the planted key was not found"; exit 1; fi
           rm docs/planted.txt
       - name: The steps that change macOS itself
         run: /bin/bash tests/test-on-mac.sh

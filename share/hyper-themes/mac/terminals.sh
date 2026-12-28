@@ -58,6 +58,7 @@ iterm2_activate() { say iterm2 "choose it once by hand: Settings, Profiles, $(vs
 
 T_KEYS="Default Startup" # "... Window Settings": the profile for new windows, and for the first one
 terminal_has() { defaults export com.apple.Terminal - 2>/dev/null | plutil -extract "Window Settings.$1" xml1 -o /dev/null - >/dev/null 2>&1; } # title
+terminal_sum() { defaults export com.apple.Terminal - 2>/dev/null | plutil -extract "Window Settings.$1" xml1 -o - - 2>/dev/null | cksum; } # title
 terminal_now() { defaults read com.apple.Terminal "$1 Window Settings" 2>/dev/null; } # Default|Startup
 terminal_put() { # Default|Startup title, or nothing
   if [ -n "$2" ]; then defaults write com.apple.Terminal "$1 Window Settings" -string "$2"
@@ -82,6 +83,10 @@ terminal_activate() { # theme
     imported="$imported|$title|"
   fi
   printf 'value=%s\nimported=%s\n' "$title" "$imported" >"$f"
+  grep '^sum_' "$STATE_DIR/active.terminal" 2>/dev/null | grep -v "^sum_$title=" >>"$f"
+  prior=$(state_get terminal "sum_$title")
+  case $(state_get terminal imported) in *"|$title|"*) ;; *) prior="" ;; esac
+  case $imported in *"|$title|"*) echo "sum_$title=${prior:-$(terminal_sum "$title")}" >>"$f" ;; esac
   for key in $T_KEYS; do
     prior=$(terminal_now "$key")
     [ -z "$prior" ] || [ "$prior" != "$(state_get terminal value)" ] || prior=$(state_get terminal "prior_$key")
@@ -104,7 +109,13 @@ terminal_restore() { # titles, one on a line
   left=$(state_get terminal imported)
   defaults export com.apple.Terminal - >"$all" 2>/dev/null
   while IFS= read -r title; do
-    case $left in *"|$title|"*) plutil -remove "Window Settings.$title" "$all" >/dev/null 2>&1 && changed=1 ;; esac
+    case $left in
+    *"|$title|"*)
+      if [ "$(terminal_sum "$title")" != "$(state_get terminal "sum_$title")" ]; then
+        ! terminal_has "$title" || say terminal "you changed the profile \"$title\" since, so it stays"
+      else plutil -remove "Window Settings.$title" "$all" >/dev/null 2>&1 && changed=1; fi
+      ;;
+    esac
   done <<EOF
 $1
 EOF

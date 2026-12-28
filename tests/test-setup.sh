@@ -131,10 +131,16 @@ mkdir "$HOME/dots"; echo linked >"$HOME/dots/conf"; rm -f "$HOME/.conf"; ln -s d
 rm -rf "$HOME/.local/state/omarchy-setup"; run --yes one; run --yes --remove one; is "a link comes back as a link" "$(readlink "$HOME/.conf") $(cat "$HOME/.conf")" "dots/conf linked"
 is "no private value is left in /tmp" "$(find "${TMPDIR:-/tmp}" -maxdepth 1 -name 'tmp.*.src' -newer "$T/gitconfig-start" 2>/dev/null)" ""
 
+# an address with a command in it goes into no shell file
+echo "OMNIROUTE_URL='https://router.example/\$(touch $T/pwned)'" >"$HOME/.config/omarchy-setup/private.conf"
+is "a command in the router's address is left out" "$(here=$repo mode=apply; source "$repo/setup/lib.sh"; if [[ $os == mac ]]; then f=mac/zshrc; else f=zshrc; fi; grep -c 'router.example' "$(source_of $f 2>/dev/null)")" 0
+echo "OMNIROUTE_URL='https://router.example:8443/x'" >"$HOME/.config/omarchy-setup/private.conf"
+
 # a value that counts only after a dialog or a new login
 run --yes four; is "set, but not in force yet: waiting, with the reason" "$code $(count waiting) $(grep -c 'the dialog' "$T/out")" "0 1 2"
 run --check four; is "a check still names it, and does not call it yours" "$code $(count waiting) $(count yours)" "1 1 0"
 run --yes four; is "a second run asks again, and it stays waiting" "$(count waiting) $(count yours)" "1 0"
+echo third >"$HOME/late"; run --yes four; is "one that you chose while it waited is yours" "$code $(count yours) $(cat "$HOME/late")" "0 1 third"; echo old >"$HOME/late"
 echo new >"$HOME/late"; run --yes four; is "in force: ok, and from now on ours" "$code $(count ok) $(cat "$HOME/.local/state/omarchy-setup/ours/late")" "0 1 new"
 run --check four; is "and content" "$code" 0
 run --yes --remove four; is "taking it back waits too, and says so" "$(cat "$HOME/asked") $(count stays)" "old 1"

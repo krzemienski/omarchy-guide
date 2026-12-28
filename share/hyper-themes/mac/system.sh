@@ -52,8 +52,8 @@ system_tell() { # running programs take the colours over, as far as macOS lets t
   for n in AppleColorPreferencesChangedNotification AppleAquaColorVariantChanged; do
     osascript -l JavaScript -e "ObjC.import('Foundation'); \$.NSDistributedNotificationCenter.defaultCenter.postNotificationNameObjectUserInfoDeliverImmediately('$n', \$(), \$(), true)" >/dev/null 2>&1
   done
-  killall Dock Finder >/dev/null 2>&1
-  say system "programs that are open may need a restart, and the style of the icons a new login"
+  killall Dock >/dev/null 2>&1 # not Finder: that would break off a copy that is running
+  say system "folders, icons and some open programs may need a restart or a new login to show the colours"
 }
 
 system_activate() { # theme

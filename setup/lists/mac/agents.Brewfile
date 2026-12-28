@@ -10,3 +10,4 @@ brew "opencode"
 brew "qwen-code"
 brew "aichat"
 brew "hermes-agent"
+brew "zstd" # unpacks your own skills

@@ -77,7 +77,7 @@ The keys above. Our rules are merged into your Karabiner settings by name: your 
 
 ### themes
 
-The ten themes in Ghostty, kitty, iTerm2, Terminal, VS Code, Claude Code, Oh My Pi, OpenCode, Codex, Qwen, Hermes and aider, whichever are there; and in macOS itself: dark mode, the nearest of Apple's eight accent colours, and the exact colours for highlights and folders. iTerm2 wants the profile chosen once by hand.
+The ten themes in Ghostty, kitty, iTerm2, Terminal, VS Code, Claude Code, Oh My Pi, OpenCode, Codex, Qwen, Hermes and aider, whichever are there; and in macOS itself: dark mode, the nearest of Apple's eight accent colours, and the exact colours for highlights and folders, which some programs show only after a new login. iTerm2 wants the profile chosen once by hand.
 
 The theme's first loop plays as the desktop picture on every display and Space, over a still of the same scene. Its player is built on your Mac from [one file of source](../share/hyper-themes/mac/wallpaper/README.md), and pauses on battery, in Low Power Mode, when the screen is locked and under a full-screen window. `--plain` leaves it out. macOS lets a script set the still only on the Spaces in view.
 
@@ -91,7 +91,7 @@ A 12-hour clock with the weekday, the battery in percent, a solid menu bar, and 
 
 ### ai
 
-Ollama with four models in the form for Apple's chips (30 GB), Jupyter, `claude-local`, `omp-local` and vexor. Ollama answers only on this Mac. If another Ollama is running, from its app for example, it is left alone and the setup says so. The context is 64k with 32 GB of memory or more, otherwise 32k, and with less than 16 GB no model is downloaded.
+Ollama with four models in the form for Apple's chips (30 GB), Jupyter, `claude-local`, `omp-local` and vexor. Ollama answers only on this Mac. If you have an Ollama already, from its app or from Homebrew's services, it is left alone and the setup says so. The context is 64k with 32 GB of memory or more, otherwise 32k, and with less than 16 GB no model is downloaded.
 
 ### agents
 

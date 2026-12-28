@@ -60,7 +60,7 @@ case "${1:-}" in
     launchctl enable "$domain/$LABEL" 2>/dev/null || true # a job that was switched off once would not start, without a word
     launchctl bootstrap "$domain" "$plist" 2>/dev/null || { sleep 1; launchctl bootstrap "$domain" "$plist"; } ||
       die "launchd did not start it; look in System Settings, General, Login Items & Extensions"
-    wait_until running || die "it ended at once; the reason is in $logdir/hyper-wallpaper.log"
+    wait_until running && sleep 1 && running || die "it ended at once; the reason is in $logdir/hyper-wallpaper.log"
     echo "started: $3 (log: $logdir/hyper-wallpaper.log)"
     ;;
   check)

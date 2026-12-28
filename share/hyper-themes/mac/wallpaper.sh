@@ -67,10 +67,13 @@ all_show() { # PATH: did every desktop take it over?
   [ -n "$now" ] && ! printf '%s\n' "$now" | grep -v '^$' | cut -f2- | grep -qvxF "$1"
 }
 
+PICTURES="$HOME/Library/Application Support/com.apple.wallpaper/Store/Index.plist" # where macOS keeps every Space's choice
+prior_of() { sed -n "s/^prior_$1=//p" "$STATE_DIR/active.wallpaper" 2>/dev/null | tail -n 1; } # ID
+
 wallpaper_activate() { # theme
-  local theme=$1 pic id now f=$TMP/state.wallpaper
+  local theme=$1 pic id now all f=$TMP/state.wallpaper
   pic=$(first_still "$theme")
-  if [ -n "$pic" ] && [ "$(state_get wallpaper value)" = "$pic" ]; then
+  if [ -n "$pic" ] && [ "$(state_get wallpaper value)" = "$pic" ] && [ -z "$(state_get wallpaper unsure)" ]; then
     say wallpaper "the picture is already $(tilde "$pic")"
     return 0
   fi
@@ -86,21 +89,39 @@ wallpaper_activate() { # theme
     fail wallpaper "osascript was not found; set the picture by hand: $pic"
     return 1
   }
-  if [ -f "$STATE_DIR/active.wallpaper" ]; then grep '^prior' "$STATE_DIR/active.wallpaper" >"$f"
-  else
-    : >"$f"
-    pictures_now | while IFS="$(printf '\t')" read -r id now; do
-      case $now in
-      "$WALL_DIR"/*) ;; # one of ours is never the earlier picture
-      /*) if printf '%s' "$now" | LC_ALL=C grep -q '[[:cntrl:]]'; then warn wallpaper "the earlier picture has a name that cannot be kept; choose it again by hand later"
-        else printf 'prior_%s=%s\n' "$id" "$now" >>"$f"; fi ;;
-      esac
-    done
+  all=$(pictures_now)
+  [ -n "$all" ] || {
+    fail wallpaper "macOS did not say which picture is on, so nothing was changed. Allow this terminal under System Settings, Privacy & Security, Automation"
+    return 1
+  }
+  mkdir -p "$STATE_DIR"
+  [ ! -f "$PICTURES" ] || [ -f "$STATE_DIR/pictures-before.plist" ] || cp "$PICTURES" "$STATE_DIR/pictures-before.plist"
+  # What is there now is written down before anything changes: a run can be cut short, and macOS can answer late.
+  # A picture of yours counts, also one that you chose between two of our themes; one of ours never does.
+  : >"$f"
+  while IFS="$(printf '\t')" read -r id now; do
+    [ -n "$id" ] || continue
+    case $now in
+    "$WALL_DIR"/*) now=$(prior_of "$id") ;;
+    /*) ! printf '%s' "$now" | LC_ALL=C grep -q '[[:cntrl:]]' || now="" ;;
+    *) now="" ;;
+    esac
+    if [ -n "$now" ]; then printf 'prior_%s=%s\n' "$id" "$now" >>"$f"
+    else warn wallpaper "display $id: its picture now is not one with a file (a moving or a changing one, perhaps). It cannot be put back later; choose it again in System Settings then"; fi
+  done <<EOF
+$all
+EOF
+  # displays that are not connected now
+  if [ -f "$STATE_DIR/active.wallpaper" ]; then
+    grep '^prior_' "$STATE_DIR/active.wallpaper" | while IFS= read -r now; do grep -q "^${now%%=*}=" "$f" || echo "$now"; done >"$TMP/away"
+    cat "$TMP/away" >>"$f"
   fi
   echo "value=$pic" >>"$f"
-  if picture_set "$pic" && all_show "$pic"; then
+  { cat "$f"; echo "unsure=1"; } >"$f.unsure"
+  state_put wallpaper "$f.unsure"
+  grep -qxF "$theme" "$STATE_DIR/stills-shown" 2>/dev/null || echo "$theme" >>"$STATE_DIR/stills-shown"
+  if picture_set "$pic" && { all_show "$pic" || { sleep 1; all_show "$pic"; }; }; then
     state_put wallpaper "$f"
-    grep -qxF "$theme" "$STATE_DIR/stills-shown" 2>/dev/null || echo "$theme" >>"$STATE_DIR/stills-shown"
     say wallpaper "desktop picture set to $(tilde "$pic") on the desktops in view; on other Spaces it is set by hand"
   else
     fail wallpaper "macOS did not take the picture over. Allow this terminal under System Settings, Privacy & Security, Automation"
@@ -108,7 +129,8 @@ wallpaper_activate() { # theme
 }
 
 wallpaper_restore() { # theme
-  local value now id prior bad="" any=""
+  local value now id prior bad="" any="" away=$TMP/away tab
+  tab=$(printf '\t')
   value=$(state_get wallpaper value)
   case "$value" in "$WALL_DIR/$1"/*) ;; *) return 0 ;; esac
   if [ $DRY -eq 1 ]; then
@@ -116,19 +138,37 @@ wallpaper_restore() { # theme
     return 0
   fi
   now=$(pictures_now)
+  [ -n "$now" ] || {
+    fail wallpaper "macOS did not say which picture is on, so none was put back. Allow this terminal under System Settings, Privacy & Security, Automation, and try again"
+    return 1
+  }
+  : >"$away"
   while IFS= read -r prior; do
     [ -n "$prior" ] || continue
-    any=1 id=${prior%%=*} prior=${prior#*=}
+    any=1 id=${prior%%=*}
     id=${id#prior_}
+    case "
+$now" in
+    *"
+$id$tab"*) ;;
+    *) echo "$prior" >>"$away"; continue ;;
+    esac
+    prior=${prior#*=}
     # a picture that you chose since stays
-    case "$now" in *"$id$(printf '\t')$WALL_DIR/"*) ;; *) continue ;; esac
+    case "
+$now" in *"
+$id$tab$WALL_DIR/"*) ;; *) continue ;; esac
     if [ ! -e "$prior" ]; then say wallpaper "your earlier picture $(tilde "$prior") is not there any more; choose another in System Settings"
     else picture_set "$prior" "$id" || bad="$bad $prior"; fi
   done <<EOF
 $(grep '^prior_' "$STATE_DIR/active.wallpaper" 2>/dev/null)
 EOF
   if [ -n "$bad" ]; then fail wallpaper "could not put these pictures back; choose them in System Settings:$bad"; return 1; fi
-  state_drop wallpaper
+  if [ -s "$away" ]; then # kept, so that a later run can still do it
+    { cat "$away"; echo "value=$value"; echo "unsure=1"; } >"$TMP/state.wallpaper"
+    state_put wallpaper "$TMP/state.wallpaper"
+    say wallpaper "a display that is not connected keeps our picture: connect it and run install-mac.sh --uninstall --only wallpaper once more"
+  else state_drop wallpaper; fi
   if [ -n "$any" ]; then say wallpaper "earlier desktop pictures put back on the desktops in view"
   else say wallpaper "the earlier picture was not one with a file; choose one in System Settings"; fi
 }

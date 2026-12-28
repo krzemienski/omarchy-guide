@@ -19,6 +19,9 @@ stats_colours() { # in the colours of the theme that is on, or that this run swi
 }
 stats_again() { # it reads its settings when it starts
   [[ $mode == apply && -n ${stats_changed:-} ]] || return 0
-  killall Stats 2>/dev/null; open -g -a Stats 2>/dev/null
+  local n=0
+  killall Stats 2>/dev/null
+  while pgrep -x Stats >/dev/null && ((n < 50)); do n=$((n + 1)); sleep 0.1; done # `open` would only find the one that ends
+  open -g -a Stats 2>/dev/null || { note "Stats did not start; open it by hand"; return 0; }
   note "Stats has started. If it does not show: System Settings, Menu Bar, allow Stats. In its own settings, switch on Start at login."
 }

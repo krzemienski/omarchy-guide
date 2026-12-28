@@ -34,7 +34,8 @@ prepare() { # the settings of every part are merged with jq
 # The files in setup/files are written for Linux. What differs on a Mac is put in on the way: the command that reads
 # the router's key, the models in the form for Apple's chips, and a shorter context where there is less memory.
 router_key=$HOME/.local/share/omarchy-setup/router-key
-ollama_context=65536; (($(sysctl -n hw.memsize 2>/dev/null || echo 0) >= 32 * 1024 * 1024 * 1024)) || ollama_context=32768
+memory=${SETUP_MEMORY:-$(($(sysctl -n hw.memsize 2>/dev/null || echo 0) / 1073741824))} # in GB; SETUP_MEMORY is for tests
+ollama_context=65536; ((memory >= 32)) || ollama_context=32768
 for_here() {
   sed -e "s#/usr/bin/secret-tool#$router_key#g" -e "s#secret-tool#$router_key#g" -e 's|^#!/usr/bin/bash$|#!/bin/bash|' \
     -e 's/gemma4:12b-it-q4_K_M/gemma4:12b-mlx/g' -e 's/qwen3\.5:9b-q4_K_M/qwen3.5:9b-mlx/g' -e 's/qwen3\.5:9b-q8_0/qwen3.5:9b-mxfp8/g' \
@@ -98,21 +99,25 @@ pref_set() { # NEW DOMAIN NAME
 # A shortcut of macOS by its number, as JSON. They sit in a dictionary and count only with real integers, which
 # `defaults write` cannot do there, so the whole list goes out, is changed, and goes in again.
 hotkeys=com.apple.symbolichotkeys
-hotkey_get() { # NUMBER
-  local all; all=$(mktemp) || return 1
-  if ! defaults export $hotkeys - >"$all" 2>/dev/null; then rm -f "$all"; return 1; fi
-  plutil -extract "AppleSymbolicHotKeys.$1" json -o - "$all" 2>/dev/null | jq -cS . 2>/dev/null
-  rm -f "$all"
+hotkey_get() { # NUMBER. No answer is not the same as none.
+  local all result=0; all=$(mktemp) || return 1
+  if ! defaults export $hotkeys - >"$all" 2>/dev/null; then result=1
+  elif ! plutil -extract "AppleSymbolicHotKeys.$1" json -o - "$all" 2>/dev/null | jq -cS . 2>/dev/null && grep -q "<key>$1</key>" "$all"; then result=1; fi
+  rm -f "$all"; return $result
 }
 hotkey_set() { # NEW NUMBER
-  local all result; all=$(mktemp) || return 1
-  defaults export $hotkeys - >"$all" && {
-    if [[ -n $1 ]]; then
-      plutil -extract AppleSymbolicHotKeys json -o /dev/null "$all" >/dev/null 2>&1 || plutil -replace AppleSymbolicHotKeys -json '{}' "$all"
-      plutil -replace "AppleSymbolicHotKeys.$2" -json "$1" "$all"
-    else plutil -remove "AppleSymbolicHotKeys.$2" "$all"; fi
-  } && defaults import $hotkeys - <"$all"
-  result=$?; rm -f "$all"; relogin=1; return $result
+  local all result=0 copy=$state/before/symbolichotkeys.plist; all=$(mktemp) || return 1
+  defaults export $hotkeys - >"$all" || { rm -f "$all"; return 1; }
+  [[ -e $copy ]] || { mkdir -p "$(dirname "$copy")" && cp "$all" "$copy"; } || { rm -f "$all"; return 1; }
+  if ! plutil -extract AppleSymbolicHotKeys xml1 -o /dev/null "$all" >/dev/null 2>&1; then
+    # An empty list only where there is none. One that is there and cannot be read must not be replaced.
+    if grep -q "<key>AppleSymbolicHotKeys</key>" "$all"; then result=1; else plutil -replace AppleSymbolicHotKeys -json '{}' "$all" || result=1; fi
+  fi
+  if ((result == 0)); then
+    if [[ -n $1 ]]; then plutil -replace "AppleSymbolicHotKeys.$2" -json "$1" "$all"
+    else plutil -remove "AppleSymbolicHotKeys.$2" "$all"; fi && defaults import $hotkeys - <"$all" || result=1
+  fi
+  rm -f "$all"; relogin=1; return $result
 }
 key_combo() { printf '{"enabled":true,"value":{"parameters":[%s,%s,%s],"type":"standard"}}' "$@"; } # CHARACTER KEY MODIFIERS
 
@@ -175,5 +180,6 @@ agent_do() {
   launchctl enable "$at/$1" 2>/dev/null
   launchctl bootstrap "$at" "$HOME/Library/LaunchAgents/$1.plist" 2>/dev/null || { sleep 1; launchctl bootstrap "$at" "$HOME/Library/LaunchAgents/$1.plist"; } || return 1
   while ! agent_runs "$1"; do n=$((n + 1)); ((n < 50)) || { note "it ended at once; its log is in ~/Library/Logs"; return 1; }; sleep 0.1; done
+  sleep 1; agent_runs "$1" || { note "it ended at once; its log is in ~/Library/Logs"; return 1; }
 }
 agent_undo() { agent_stop "$1" && file_undo "$2" "Library/LaunchAgents/$1.plist"; }

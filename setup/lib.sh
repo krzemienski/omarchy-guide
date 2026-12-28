@@ -93,13 +93,14 @@ private() { # NAME -> its value, empty when not set. The file is read as text, n
   if [[ $1 == OMNIROUTE_HOST ]]; then private OMNIROUTE_URL | sed -E 's#^https?://##; s#[:/].*##'; return; fi
   sed -n "s/^[[:space:]]*$1=//p" "$private_conf" 2>/dev/null | tail -n 1 | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'\$/\1/"
 }
+url_ok() { local re='^https?://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~%/-]*)?$'; [[ $1 =~ $re ]]; }
 needs() { # LABEL NAME...: false, and says so, when a value is missing
   local label=$1 name missing=(); shift
   [[ $mode != remove ]] || return 0 # undoing goes by what was recorded, not by the values of today
   for name in "$@"; do
     [[ -n $(private "$name") ]] || { missing+=("$name"); continue; }
-    # The host ends up inside commands that agents run.
-    [[ $name != OMNIROUTE_URL || $(private OMNIROUTE_HOST) =~ ^[A-Za-z0-9.-]+$ ]] || { line FAILED "$label: the host in OMNIROUTE_URL may only have letters, digits, dots and dashes"; return 1; }
+    # The address ends up inside commands that agents run, and in shell files.
+    [[ $name != OMNIROUTE_URL ]] || url_ok "$(private "$name")" || { line FAILED "$label: OMNIROUTE_URL must be an address like https://router.example:8443/path; its host may only have letters, digits, dots and dashes"; return 1; }
   done
   ((${#missing[@]} == 0)) && return
   skip "$label: set ${missing[*]} in $(tilde "$private_conf")"
@@ -119,6 +120,7 @@ value_has() {
     [[ $mode != apply || ! -e $state/was/$key || -e $state/ours/$key ]] || { mkdir -p "$state/ours"; printf '%s\n' "$want" >"$state/ours/$key"; }
     return 0
   fi
+  if [[ -e $state/waiting/$key && $now != "$(cat "$state/was/$key" 2>/dev/null)" ]]; then yours=yours; return 0; fi # neither the earlier one nor ours
   if [[ -e $state/waiting/$key ]]; then waits=$(<"$state/waiting/$key"); return 1; fi # set, but not in force yet: not a choice of yours
   [[ -e $state/ours/$key && $now != "$(<"$state/ours/$key")" ]] && yours=yours
 }
@@ -133,11 +135,11 @@ value_do() {
   waits=""; rm -f "$state/waiting/$key"; printf '%s\n' "$want" >"$state/ours/$key"
 }
 value_undo() {
-  local key=$1 name=$3 now was; shift 3
+  local key=$1 want=$2 name=$3 now was; shift 3
   [[ -e $state/was/$key && (-e $state/ours/$key || -e $state/waiting/$key) ]] || { leave "it was like this before this setup"; return 0; }
   now=$("${name}_get" "$@") || { note "no answer about its value of today; try again later"; return 1; }
   was=$(<"$state/was/$key")
-  if [[ ! -e $state/waiting/$key && $now != "$(<"$state/ours/$key")" ]]; then leave "you changed it since"
+  if [[ -e $state/waiting/$key && $now != "$was" && $now != "$want" ]] || [[ ! -e $state/waiting/$key && $now != "$(<"$state/ours/$key")" ]]; then leave "you changed it since"
   else
     waits=""; "${name}_set" "$was" "$@" || return 1
     if [[ $("${name}_get" "$@") != "$was" ]]; then [[ $waits ]] || return 1; leave "$waits"; fi
@@ -168,6 +170,8 @@ source_of() { # NAME: the file as it should be. @@NAME@@ is a private value; a l
   text=$(for_here "$1")
   while [[ $text =~ @@([A-Z_]+)@@ ]]; do
     name=${BASH_REMATCH[1]} value=$(private "${BASH_REMATCH[1]}")
+    # This one ends up in shell files, where $(...) in it would run.
+    if [[ $name == OMNIROUTE_URL && -n $value ]] && ! url_ok "$value"; then value=""; note "OMNIROUTE_URL has characters that no address needs, so it is left out" >&2; fi
     if [[ -n $value ]]; then text=${text//"@@$name@@"/"$value"}; else text=$(grep -vF "@@$name@@" <<<"$text"); fi
   done
   (umask 077; printf '%s\n' "$text" >"$out"); echo "$out"
