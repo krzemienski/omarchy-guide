@@ -271,7 +271,10 @@ clone_do() {
   [[ ! -e $HOME/$2 ]] || { note "there is another $(tilde "$HOME/$2") already"; return 1; }
   local part=$state/clone.part # moved into place only when it is whole
   mkdir -p "$state" "$(dirname "$HOME/$2")" && rm -rf -- "${state:?}/clone.part"
-  fetch clone -q --depth 1 -- "$1" "$part" && mv -- "$part" "$HOME/$2" && mark "clone $2"
+  if ! fetch clone -q --depth 1 -- "$1" "$part"; then # a connection that dropped gets a second try
+    rm -rf -- "${state:?}/clone.part"; sleep 3; fetch clone -q --depth 1 -- "$1" "$part" || return 1
+  fi
+  mv -- "$part" "$HOME/$2" && mark "clone $2"
 }
 clone_undo() { # only a clone of ours without anything of yours in it, also not in what git ignores
   clone_there "$@" || return 0

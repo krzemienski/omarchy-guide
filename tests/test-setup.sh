@@ -205,6 +205,13 @@ updated() { # NUMBER of newer packages, EXIT of the update -> what ran, in order
     packages_do a >/dev/null; echo $?; packages_do b >/dev/null; echo $?
   ) | joined ' '; joined ';' <"$T/ran"
 }
+is "a download that drops once is tried again, one that is gone is not kept trying" "$(
+  here=$repo mode=apply; source setup/lib.sh; state=$T/drops; sleep() { :; }
+  fetch() { echo try >>"$T/tries"; mkdir -p "$state/clone.part"; [[ $(grep -c . "$T/tries") -ge $good ]]; }
+  good=2; : >"$T/tries"; clone_do x drops-once >/dev/null; echo "$? $(grep -c . "$T/tries") $([[ -d $HOME/drops-once ]] && echo there)"
+  good=9; : >"$T/tries"; clone_do x is-gone >/dev/null; echo "$? $(grep -c . "$T/tries") $([[ -d $HOME/is-gone ]] && echo there)"
+)" "0 2 there
+1 2 "
 is "a new machine is updated once, before its first package" "$(updated 3 0)" "0 0
 update -y;pkg add a;pkg add b"
 is "one that is up to date is not" "$(updated 0 0)" "0 0
