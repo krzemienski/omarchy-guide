@@ -62,6 +62,10 @@ screen never locks by itself: lock it by hand in public.
 sleeping with a model on the graphics card may freeze the laptop. Closing the lid on battery therefore
 ends a clip or reply in progress. LM Studio is not covered: unload its model first.
 
+**Thunderbolt dock.** Do not plug in or unplug a dock while something is generating. On the first
+laptop, a dock connection that dropped or came back while the card was busy was followed twice by a
+freeze within 25 seconds. The cause is not proven. Run `ai-gpu free` first.
+
 ## Control from elsewhere
 
 - **Root.** `ssh -t thinkpad sudo ...` asks for the password. For a stretch without it, run
