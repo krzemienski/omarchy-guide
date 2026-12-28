@@ -34,9 +34,16 @@ keep_before() {
   if root test -e "$1"; then (umask 077; root cat "$1" >"$kept"); else : >"$kept.absent"; fi
 }
 
+# Are two files the same? Asks for root only when the second one cannot be read without it.
+same_file() {
+  if [[ -r $2 ]]; then cmp -s "$1" "$2"
+  elif [[ -e $2 ]]; then root cmp -s "$1" "$2"
+  else return 1; fi
+}
+
 # root_file SOURCE DEST [MODE]: returns 0 when it changed something, 1 when it was already right.
 root_file() {
-  if root cmp -s "$1" "$2"; then ok "$2"; return 1; fi
+  if same_file "$1" "$2"; then ok "$2"; return 1; fi
   keep_before "$2"
   root install -D -m "${3:-644}" "$1" "$2" || die "could not write $2"
   changed "$2"

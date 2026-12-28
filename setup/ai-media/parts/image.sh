@@ -43,11 +43,12 @@ comfy_base() {
   else ln -s "$comfy_home" "$HOME/ai"; changed "$HOME/ai"; fi
 }
 comfy_code() {
-  local repo=$comfy_home/ComfyUI
-  if [[ $(as_comfy git -C $repo rev-parse HEAD 2>/dev/null) == "$comfy_commit" ]]; then ok "ComfyUI $comfy_tag"; else
+  local repo=$comfy_home/ComfyUI fresh=false
+  if [[ $(git -c safe.directory="$repo" -C "$repo" rev-parse HEAD 2>/dev/null) == "$comfy_commit" ]]; then ok "ComfyUI $comfy_tag"; else
     as_comfy git -C $repo init -q &&
       as_comfy git -C $repo fetch -q --depth 1 https://github.com/Comfy-Org/ComfyUI.git "$comfy_commit" &&
       as_comfy git -C $repo checkout -q --detach "$comfy_commit" || return 1
+    fresh=true
     changed "ComfyUI $comfy_tag"
   fi
   if comfy_locked; then ok "Python packages"; else
@@ -56,8 +57,10 @@ comfy_code() {
       as_comfy uv pip install -q --python "$repo/.venv/bin/python" --require-hashes \
         --extra-index-url https://download.pytorch.org/whl/cu132 --index-strategy unsafe-best-match -r "$comfy_home/requirements.lock" || return 1
     sha256sum <"$KIT/comfy/requirements.lock" | root tee "$repo/.venv/ai-media.lock.sha256" >/dev/null
+    fresh=true
     changed "Python packages"
   fi
+  $fresh || return 0 # the running service shows the rest
   as_comfy "$repo/.venv/bin/python" -c "import torch
 a = torch.rand(2048, 2048, device='cuda:0'); assert torch.isfinite(a @ a).all()
 print('  ok       torch', torch.__version__, 'on', torch.cuda.get_device_name(0))" || { fail "torch cannot use the GPU"; return 1; }
@@ -68,7 +71,12 @@ comfy_service() {
   root_file "$KIT/files/comfyui.service" /etc/systemd/system/comfyui.service && restart=true
   root_file "$KIT/bin/gpu-gate" /usr/local/lib/ai-media/gpu-gate && gate=true
   root_file "$KIT/files/ai-gpu-gate.service" /etc/systemd/system/ai-gpu-gate.service && gate=true
+  root_file "$KIT/files/ai-media-sleep.service" /etc/systemd/system/ai-media-sleep.service && gate=true
   if $restart || $gate; then root systemctl daemon-reload; fi
+  if systemctl is-enabled -q ai-media-sleep; then ok "the graphics card is emptied before sleep"; else
+    root systemctl enable -q ai-media-sleep || return 1
+    changed "the graphics card is emptied before sleep"
+  fi
   if $restart || ! systemctl is-active -q comfyui; then
     root systemctl enable -q comfyui && root systemctl restart comfyui || return 1
   fi
@@ -97,6 +105,7 @@ made() { # LABEL WORKFLOW [ARGS...]: run it and look at what came out
 verify_image() {
   check "ComfyUI answers" comfy_up
   check "the gate that makes room on the GPU" systemctl is-active -q ai-gpu-gate
+  check "the graphics card is emptied before sleep" systemctl is-enabled -q ai-media-sleep
   check "it sees the GPU" bash -c "curl -s $comfy_url/api/system_stats | jq -e '.devices[0].type == \"cuda\"'"
   check "only this machine can reach it" bash -c "! ss -Hltn 'sport = :8188 or sport = :8187' | awk '{ print \$4 }' | grep -vqE '^(127\.0\.0\.1|172\.30\.77\.1):'"
   check "its user is not in the docker group" bash -c "! id -nG comfyui | grep -qw docker"
@@ -110,7 +119,9 @@ verify_image() {
   made "edited image" flux-edit
 }
 remove_image() {
+  root systemctl disable -q ai-media-sleep
   root systemctl disable -q --now ai-gpu-gate comfyui
+  restore_root_file /etc/systemd/system/ai-media-sleep.service
   restore_root_file /etc/systemd/system/comfyui.service
   restore_root_file /etc/systemd/system/ai-gpu-gate.service
   restore_root_file /usr/local/lib/ai-media/gpu-gate

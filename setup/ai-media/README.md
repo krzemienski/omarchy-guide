@@ -58,6 +58,10 @@ Models: `nick-daily` (general, reads images), `nick-fast`, `nick-coder`, `nick-l
 closed. Over SSH: `omarchy toggle idle stay-awake`, `allow-idle` or `status`. While it is on, the
 screen never locks by itself: lock it by hand in public.
 
+**Sleep.** Ollama and ComfyUI stop before the laptop sleeps and start again when it wakes, because
+sleeping with a model on the graphics card may freeze the laptop. Closing the lid on battery therefore
+ends a clip or reply in progress. LM Studio is not covered: unload its model first.
+
 ## Control from elsewhere
 
 - **Root.** `ssh -t thinkpad sudo ...` asks for the password. For a stretch without it, run

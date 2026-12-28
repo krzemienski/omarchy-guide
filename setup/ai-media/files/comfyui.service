@@ -14,6 +14,7 @@ ExecStart=/srv/ai/ComfyUI/.venv/bin/python main.py --listen 127.0.0.1 --port 818
   --temp-directory /srv/ai/user --user-directory /srv/ai/user --database-url sqlite:////srv/ai/user/comfyui.db
 Restart=on-failure
 RestartSec=5
+TimeoutStopSec=10
 UMask=0002
 NoNewPrivileges=yes
 ProtectHome=yes

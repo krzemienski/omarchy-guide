@@ -85,8 +85,9 @@ webui_backup() { # keep the chats before the image changes
 
 # The container may ask this machine for names and for the three model servers, and for nothing else.
 webui_firewall() {
-  root ufw status | grep -q '^Status: active' || { fail "the firewall (ufw) is off"; return 1; }
-  if [[ $(root ufw status | grep -c "$webui_net") -ge 5 ]]; then ok "firewall rules"; return; fi
+  if ! grep -qx 'ENABLED=yes' /etc/ufw/ufw.conf || ! systemctl is-active -q ufw; then fail "the firewall (ufw) is off"; return 1; fi
+  # ufw itself answers only to root, but its saved rules can be read
+  if [[ $(grep -c "^### tuple ### .*$webui_net" /etc/ufw/user.rules) -ge 5 ]]; then ok "firewall rules"; return; fi
   local port
   root ufw insert 1 deny from "$webui_net" comment 'ai-media: nothing else' >/dev/null || return 1
   root ufw insert 1 allow from "$webui_net" to any port 53 comment 'ai-media: names' >/dev/null || return 1

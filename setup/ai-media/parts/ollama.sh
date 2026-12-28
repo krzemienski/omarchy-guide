@@ -16,7 +16,7 @@ has_model() { curl -s -m 5 "$ollama_url/api/tags" | jq -e --arg m "$1:latest" 'a
 only_local() { ! ss -Hltn 'sport = :11434' | awk '{ print $4 }' | grep -vqE '^(127\.0\.0\.1|172\.30\.77\.1):'; }
 
 install_ollama() {
-  if root test -x "$ollama_dir/bin/ollama"; then ok "Ollama $ollama_version"; return; fi
+  if [[ -x $ollama_dir/bin/ollama ]]; then ok "Ollama $ollama_version"; return; fi
   local base=https://github.com/ollama/ollama/releases/download/v$ollama_version
   local file=ollama-linux-amd64.tar.zst work=$HOME/.cache/ai-media/ollama-$ollama_version want
   mkdir -p "$work"
@@ -53,7 +53,7 @@ setup_ollama() {
     elif [[ -e $ollama_link && ! -L $ollama_link ]]; then fail "$ollama_link is a file of yours"; return 1
     else root ln -sfn "$ollama_dir/bin/ollama" "$ollama_link"; changed "$ollama_link"; fi
   fi
-  if root test -d "$ollama_store/blobs"; then ok "$ollama_store"; else
+  if [[ -d $ollama_store/blobs ]]; then ok "$ollama_store"; else
     root test -d "$ollama_store" || root btrfs subvolume create "$ollama_store" >/dev/null || return 1
     root systemctl stop ollama
     for name in metadata manifests-v2 manifests blobs; do # blobs last: they mark the copy as finished

@@ -1,0 +1,16 @@
+# Suspending while a model fills the graphics card has ended in a frozen laptop after waking up.
+# So the model servers stop before every sleep, and start again after it. A job in progress is lost.
+[Unit]
+Description=Empties the graphics card of AI models before sleep
+Before=sleep.target
+StopWhenUnneeded=yes
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=-/usr/bin/systemctl stop comfyui.service ollama.service
+ExecStop=/usr/bin/systemctl --no-block start ollama.service comfyui.service
+TimeoutStartSec=30
+
+[Install]
+WantedBy=sleep.target

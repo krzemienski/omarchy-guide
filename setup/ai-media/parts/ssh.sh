@@ -15,7 +15,7 @@ setup_ssh() {
   local wanted since
   wanted=$(mktemp)
   sed "s/@@USER@@/$USER/" "$KIT/files/05-remote-control.conf" >"$wanted"
-  if root cmp -s "$wanted" "$ssh_conf"; then ok "$ssh_conf"; rm -f "$wanted"; return; fi
+  if same_file "$wanted" "$ssh_conf"; then ok "$ssh_conf"; rm -f "$wanted"; return; fi
   root systemctl stop "$undo_unit.timer" 2>/dev/null
   root systemd-run --quiet --collect --unit="$undo_unit" --on-active=5min \
     /bin/sh -c "rm -f $ssh_conf && systemctl reload sshd" || { rm -f "$wanted"; return 1; }
