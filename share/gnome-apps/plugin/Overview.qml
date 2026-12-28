@@ -66,6 +66,7 @@ Item {
     var focused = Hyprland.focusedWorkspace
     monitorName = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
     shownKey = focused ? Model.spaceKey(focused.id, focused.name) : ""
+    cameFrom = shownKey
     picture.running = true
     opened = true
     rebuild()
@@ -74,10 +75,21 @@ Item {
     Qt.callLater(function() { keys.forceActiveFocus() })
   }
 
-  // Leaves for the workspace that is shown, as in GNOME.
+  // Leaves for the workspace that is shown, as in GNOME, and for the window used last there. Without a window named,
+  // Hyprland gives the focus back to the last one of all, and goes along to its workspace.
+  property string cameFrom: ""
   function close() {
+    var space = opened && shownKey !== cameFrom ? spaceOf(shownKey) : null, last = null
+    if (space && space.id > 0) space.windows.forEach(function(top) {
+      if (last === null || usedAt(top) < usedAt(last)) last = top
+    })
     if (opened && goSoon.running) go(shownKey)
     leave()
+    if (last) host.focusWindow(last)
+  }
+  function usedAt(top) {
+    var info = top.lastIpcObject
+    return info && info.focusHistoryID >= 0 ? info.focusHistoryID : 1e6
   }
 
   function leave() {
@@ -182,8 +194,7 @@ Item {
   function favourite(space) {
     var best = space.first, rank = 1e9
     space.windows.forEach(function(top) {
-      var spot = space.spots[String(top.address)], info = top.lastIpcObject
-      var at = info && info.focusHistoryID >= 0 ? info.focusHistoryID : 1e6
+      var spot = space.spots[String(top.address)], at = usedAt(top)
       if (spot && at < rank) { rank = at; best = spot.item }
     })
     return best
