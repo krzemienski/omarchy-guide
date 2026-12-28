@@ -41,4 +41,22 @@ is "desktop: macOS gives our own values back" "$(/bin/bash ./setup.sh --check de
 is "desktop: Karabiner accepts the rules" "$(/Applications/Karabiner-Elements.app/Contents/Helpers/karabiner_cli --lint-complex-modifications setup/files/mac/karabiner-rules.json >/dev/null 2>&1; echo $?)" 0
 setup --yes --remove desktop; prefs >"$T/prefs2"; is "desktop: every setting is back" "$code $(diff "$T/prefs" "$T/prefs2")" "0 "
 
+look() { # everything that the menu bar parts and the colours of a theme change
+  local k
+  for k in ShowAMPM ShowDayOfWeek Show24Hour; do echo "$k $(defaults read com.apple.menuextra.clock $k 2>/dev/null)"; done
+  echo "battery $(defaults -currentHost read com.apple.controlcenter BatteryShowPercentage 2>/dev/null)"
+  for k in SLSMenuBarUseBlurredAppearance AppleInterfaceStyle AppleAccentColor AppleAquaColorVariant AppleHighlightColor AppleIconAppearanceTintColor AppleIconAppearanceCustomTintColor AppleIconAppearanceTheme; do
+    echo "$k $(defaults read-type NSGlobalDomain $k 2>/dev/null) $(defaults read NSGlobalDomain $k 2>/dev/null)"
+  done
+  for k in Clock_state Clock_list CPU_mini_color Sensors_state; do echo "$k $(defaults read eu.exelban.Stats $k 2>/dev/null)"; done
+}
+defaults write NSGlobalDomain AppleAccentColor -int 5
+look >"$T/look"
+setup --yes bar monitor; is "menu bar: nothing failed" "$code $(results FAILED)" "0 "
+setup --check bar monitor; is "menu bar: a check is content" "$code" 0
+is "menu bar: Stats kept the clocks while it ran" "$(sleep 5; pgrep -x Stats >/dev/null && defaults export eu.exelban.Stats - | plutil -extract Clock_list raw -o - - | base64 -d | jq length)" 5
+/bin/bash share/hyper-themes/install-mac.sh --theme hyper-ember --only system --activate; is "macOS in the colours of a theme" "$? $(defaults read NSGlobalDomain AppleAccentColor) $(defaults read NSGlobalDomain AppleInterfaceStyle)" "0 1 Dark"
+/bin/bash share/hyper-themes/install-mac.sh --uninstall --only system; is "and back" "$? $(defaults read NSGlobalDomain AppleAccentColor)" "0 5"
+setup --yes --remove bar monitor; look >"$T/look2"; is "menu bar and colours: everything is back" "$code $(diff "$T/look" "$T/look2")" "0 "
+
 echo "passed: $passed, failed: $failed"; ((failed == 0))

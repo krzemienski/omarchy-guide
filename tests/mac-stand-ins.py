@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Stand-ins for Apple's `defaults` and `plutil`, as far as this repository uses them, for tests on Linux.
 Usage: mac-stand-ins.py defaults|plutil ARGUMENTS. The settings are real property lists under $HOME/Library/Preferences."""
-import json, os, plistlib, sys
+import base64, json, os, plistlib, sys
 
 name, args = sys.argv[1], sys.argv[2:]
 
@@ -32,6 +32,8 @@ def absent(domain, key):
 
 def typed(flag, value):
     kind = flag.lstrip("-")
+    if kind == "data":
+        return bytes.fromhex(value)
     if kind.startswith("int"):
         return int(value)
     if kind.startswith("bool"):
@@ -39,12 +41,15 @@ def typed(flag, value):
     return {"float": float, "string": str}[kind](value)
 
 
-KINDS = [(bool, "boolean"), (int, "integer"), (float, "float"), (str, "string"), (dict, "dictionary"), (list, "array")]
+KINDS = [(bool, "boolean"), (int, "integer"), (float, "float"), (str, "string"), (dict, "dictionary"), (list, "array"), (bytes, "data")]
 kind_of = lambda v: next(n for t, n in KINDS if isinstance(v, t))
 
 if name == "defaults":
+    host = args[0] == "-currentHost"
+    if host:
+        args = args[1:]
     what, domain, *rest = args
-    file = path_of(domain)
+    file = path_of("ByHost/" + domain if host else domain)
     data = load(file)
     if what in ("read", "read-type"):
         if rest[0] not in data:
@@ -66,7 +71,7 @@ if name == "defaults":
 elif name == "plutil":
     what = args[0]
     file = args[-1]
-    data = load(file)
+    data = plistlib.loads(sys.stdin.buffer.read()) if file == "-" else load(file)
     if what == "-lint":
         plistlib.loads(open(file, "rb").read())
         sys.exit(0)
@@ -75,6 +80,9 @@ elif name == "plutil":
     for key in parents:
         at = at[key] if key in at else sys.exit("no value at that key path")
     if what == "-extract":
+        if args[2] == "raw" and last in at:
+            print(base64.b64encode(at[last]).decode() if isinstance(at[last], bytes) else at[last])
+            sys.exit(0)
         if last not in at or not isinstance(at[last], (dict, list)):
             sys.exit("no value at that key path")
         out = json.dumps(at[last])

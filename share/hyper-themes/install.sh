@@ -30,8 +30,10 @@ mac | Darwin) PLATFORM=mac ;;
 esac
 
 ALL_THEMES="hyper-black hyper-ember hyper-phosphor hyper-violet hyper-cobalt hyper-gold hyper-crimson hyper-ice hyper-mono hyper-lagoon"
+NAMED_COMPONENTS=""
 if [ "$PLATFORM" = mac ]; then
   ALL_COMPONENTS="ghostty omp claude vscode wallpaper"
+  NAMED_COMPONENTS="system" # changes macOS itself, so only when it is named
 else
   ALL_COMPONENTS="omarchy ghostty omp claude vscode"
 fi
@@ -58,6 +60,7 @@ usage() {
   if [ "$PLATFORM" = mac ]; then
     echo
     echo "On a Mac the parts are ghostty, omp, claude, vscode and wallpaper (the still as the desktop picture)."
+    echo "  Only when named with --only: system (dark mode, accent, highlight and folder colours of macOS)."
     echo "  --live-wallpaper   also build and install the Swift player that plays a loop as the desktop"
     echo "                     picture; it is never part of the default and is not started for you"
   fi
@@ -215,13 +218,14 @@ component_present() {
   claude) have claude || [ -d "$CLAUDE_DIR" ] ;;
   vscode) find_code ;;
   wallpaper) return 0 ;;
+  *) return 1 ;;
   esac
 }
 
 if [ -n "$ONLY" ]; then
   COMPONENTS=""
   for c in $(echo "$ONLY" | tr ',' ' '); do
-    in_list "$c" "$ALL_COMPONENTS" || die "unknown part: $c (one of: $ALL_COMPONENTS)"
+    in_list "$c" "$ALL_COMPONENTS $NAMED_COMPONENTS" || die "unknown part: $c (one of: $ALL_COMPONENTS${NAMED_COMPONENTS:+ $NAMED_COMPONENTS})"
     COMPONENTS="$COMPONENTS $c"
   done
 else
@@ -233,6 +237,9 @@ else
       say "$c" "not found on this machine, skipped (name it with --only $c to install anyway)"
     fi
   done
+fi
+if [ $UNINSTALL -eq 1 ] && [ -z "$ONLY" ]; then # what was switched by name is put back without it
+  for c in $NAMED_COMPONENTS; do [ -f "$STATE_DIR/active.$c" ] && COMPONENTS="$COMPONENTS $c"; done
 fi
 if [ $LIVE -eq 1 ] && ! in_list wallpaper "$COMPONENTS"; then
   COMPONENTS="$COMPONENTS wallpaper"
@@ -1247,6 +1254,8 @@ live_remove() { # theme
   remove_under live "$LIVE_DIR/$1"
 }
 
+[ "$PLATFORM" != mac ] || . "$HERE/mac/system.sh"
+
 # ---- run ----
 
 echo "Hyper themes: $PLATFORM, themes: $THEMES, kinds: $VARIANT_KINDS$([ $DRY -eq 1 ] && echo ', dry run')"
@@ -1269,6 +1278,7 @@ if [ $UNINSTALL -eq 1 ]; then
     claude) claude_restore "$THEMES" ;;
     vscode) vscode_restore "$LABELS" ;;
     wallpaper) for t in $THEMES; do wallpaper_restore "$t"; done ;;
+    system) system_restore "$THEMES" ;;
     esac
   done
   for t in $THEMES; do
@@ -1332,6 +1342,7 @@ else
       claude) claude_activate "$t" ;;
       vscode) vscode_activate "$t" ;;
       wallpaper) wallpaper_activate "$t" ;;
+      system) system_activate "$t" ;;
       esac
     done
   else

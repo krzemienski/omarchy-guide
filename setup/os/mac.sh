@@ -3,7 +3,7 @@
 # shellcheck shell=bash disable=SC2034,SC2154  # used by, and coming from, setup/lib.sh
 
 parts_dir=$here/setup/mac/parts
-all_parts=(packages tools shell desktop)
+all_parts=(packages tools shell desktop bar monitor)
 
 not_here() { # PART: why a part that Omarchy has does not exist on a Mac, or nothing
   case $1 in
@@ -55,20 +55,29 @@ packages_do() { bundle install "$1"; }
 # --- settings of macOS, for the `value` kind ------------------------------------------
 # step LABEL value KEY "bool true" pref DOMAIN NAME. Reading and writing both go through `defaults`.
 
-pref_get() { # DOMAIN NAME -> "TYPE VALUE", or nothing when it is not set
-  local type now
-  type=$(LC_ALL=C defaults read-type "$1" "$2" 2>&1) || { [[ $type == *"does not exist"* ]]; return; }
-  type=${type##* }; now=$(defaults read "$1" "$2") || return 1
+pref_get() { # DOMAIN NAME -> "TYPE VALUE", or nothing when it is not set. host:DOMAIN: the settings of this Mac only
+  local type now host=(); [[ $1 != host:* ]] || { host=(-currentHost); set -- "${1#host:}" "$2"; }
+  type=$(LC_ALL=C defaults ${host[@]+"${host[@]}"} read-type "$1" "$2" 2>&1) || { [[ $type == *"does not exist"* ]]; return; }
+  type=${type##* }; now=$(defaults ${host[@]+"${host[@]}"} read "$1" "$2") || return 1
   case $type in
   boolean) [[ $now == 1 ]] && echo "bool true" || echo "bool false" ;;
   integer | float | string) printf '%s %s\n' "$type" "$now" ;;
+  data) now=$(defaults export "$1" - | plutil -extract "$2" raw -o - -) && printf 'data %s\n' "$now" ;; # in base64; `read` shortens it
   *) return 1 ;; # a list: nothing here writes one this way
   esac
 }
 pref_set() { # NEW DOMAIN NAME
-  if [[ -n $1 ]]; then defaults write "$2" "$3" "-${1%% *}" "${1#* }"; else defaults delete "$2" "$3"; fi || return 1
-  relogin=1
-  case $2 in com.apple.dock) killall Dock 2>/dev/null; relogin="" ;; esac
+  local host=() domain=$2 value=${1#* }
+  case $domain in host:*) host=(-currentHost); domain=${domain#host:} ;; esac
+  [[ $1 != data\ * ]] || value=$(base64 -d <<<"$value" | od -An -v -tx1 | tr -d ' \n')
+  if [[ -n $1 ]]; then defaults ${host[@]+"${host[@]}"} write "$domain" "$3" "-${1%% *}" "$value"
+  else defaults ${host[@]+"${host[@]}"} delete "$domain" "$3"; fi || return 1
+  case $domain in # who has to start again to see it; the rest counts from the next login
+  com.apple.dock) killall Dock 2>/dev/null ;;
+  com.apple.menuextra.clock | com.apple.controlcenter) killall ControlCenter 2>/dev/null ;;
+  eu.exelban.Stats) stats_changed=1 ;;
+  *) relogin=1 ;;
+  esac
   return 0
 }
 

@@ -8,6 +8,9 @@ text = "#FFF4EC"
 cursor = "#FF6A1A"
 second = "#FF2E4D"
 
+# The nearest of macOS's eight accent colours, by its number there: -1 graphite, 0 red, 1 orange, 2 yellow, 3 green, 4 blue, 5 purple, 6 pink.
+mac_accent = 1
+
 [colors] # the keys of an Omarchy colors.toml
 mode = "dark"
 accent = "#FF6A1A"

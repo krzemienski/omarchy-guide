@@ -25,7 +25,12 @@ begin() { # a home, and the commands of a Mac
   stub sysctl 'echo 34359738368'
   stub brew 'case $1 in shellenv) exit;; esac; echo "$* skip:$HOMEBREW_BUNDLE_CASK_SKIP" >>"$HOME/brew.log"'
   for f in defaults plutil; do stub $f "exec $python -I -S $repo/tests/mac-stand-ins.py $f \"\$@\""; done
-  for f in open killall osascript launchctl security; do stub $f "echo \"$f \$*\" >>\"\$HOME/ran.log\""; done
+  stub osascript 'echo "osascript $*" >>"$HOME/ran.log"
+case "$*" in
+*"dark mode to true"*) defaults write NSGlobalDomain AppleInterfaceStyle -string Dark ;;
+*"dark mode to false"*) defaults delete NSGlobalDomain AppleInterfaceStyle ;;
+esac'
+  for f in open killall launchctl security; do stub $f "echo \"$f \$*\" >>\"\$HOME/ran.log\""; done
 }
 clone_there() { # REPOSITORY DEST: as if it had been cloned
   git init -q "$HOME/$2"; git -C "$HOME/$2" remote add origin "https://github.com/$1.git"
@@ -93,6 +98,43 @@ test_desktop() {
   is "a run that was cut short before its record can be undone too" "$(jq -S . "$k" | cmp - <(jq -S . "$T/k") && echo same)" same
   printf '// a comment\n{}' >"$k"; real --yes desktop; is "a file with comments is left alone" "$(cat "$k") $(count FAILED)" "// a comment
 {} 1"
+}
+
+test_bar() {
+  prefs() { for f in com.apple.menuextra.clock ByHost/com.apple.controlcenter NSGlobalDomain eu.exelban.Stats; do defaults export $f -; done; }
+  defaults write com.apple.menuextra.clock ShowAMPM -bool false; defaults write eu.exelban.Stats Clock_state -bool false; defaults write eu.exelban.Stats Clock_list -data 5b5d
+  prefs >"$T/prefs"
+  real --yes bar monitor; is "menu bar and monitor" "$code $(count FAILED)" "0 0"
+  is "Stats has the five cities, as it stores them itself" "$(defaults export eu.exelban.Stats - | plutil -extract Clock_list raw -o - - | base64 -d | jq -r '[length, .[0].name, .[4].tz, (map(.id) | unique | length)] | join(" ")')" "5 New York America/Los_Angeles 5"
+  is "in the theme's colours" "$(defaults read eu.exelban.Stats CPU_mini_color) $(defaults read eu.exelban.Stats Network_speed_uploadColor)" "custom:#F81CE5 $(sed -n 's/^second = "\(.*\)"/custom:\1/p' share/hyper-themes/palettes/hyper-black.toml)"
+  is "Stats was started again once for each part" "$(grep -c 'open -g -a Stats' "$HOME/ran.log")" 2
+  real --check bar monitor; is "a check is content" "$code" 0
+  real --yes monitor --theme hyper-ice; is "another theme brings its colours" "$(defaults read eu.exelban.Stats CPU_mini_color)" "$(sed -n 's/^accent = "\(.*\)"/custom:\1/p' share/hyper-themes/palettes/hyper-ice.toml)"
+  real --yes --remove bar monitor; is "removing brings every value back" "$code $(prefs | cmp - "$T/prefs" && echo same)" "0 same"
+}
+
+# macOS in the colours of a theme, through the theme installer itself
+theme() { /bin/bash share/hyper-themes/install-mac.sh "$@" >"$T/out" 2>&1; code=$?; }
+global() { defaults export NSGlobalDomain -; }
+on() { theme --theme "$1" --only system --activate; }
+test_accents() {
+  is "each theme has its accent" "$(HERE=share/hyper-themes; source share/hyper-themes/mac/system.sh
+    for t in black ember phosphor violet cobalt gold crimson ice mono lagoon; do
+      echo "$t $(system_wants hyper-$t AppleAccentColor | cut -d' ' -f2) $(system_wants hyper-$t AppleAquaColorVariant | cut -d' ' -f2)"
+    done | paste -sd, -)" "black 6 1,ember 1 1,phosphor 3 1,violet 5 1,cobalt 4 1,gold 2 1,crimson 0 1,ice 4 1,mono -1 6,lagoon 3 1"
+  global >"$T/global"; on hyper-black; on hyper-mono
+  theme --uninstall; is "after two switches nothing is set, as before the first" "$code $(global | cmp - "$T/global" && echo same)" "0 same"
+}
+test_system() {
+  defaults write NSGlobalDomain AppleAccentColor -int 5; defaults write NSGlobalDomain AppleInterfaceStyleSwitchesAutomatically -bool true
+  defaults write NSGlobalDomain Other -string "a=b c"; global >"$T/global"
+  theme --theme hyper-black --activate; is "macOS is changed only when it is named" "$(global | cmp - "$T/global" && echo same)" same
+  on hyper-ember; is "highlight and folders have the exact colours, and it is dark" "$(defaults read NSGlobalDomain AppleHighlightColor) $(defaults read NSGlobalDomain AppleIconAppearanceCustomTintColor) $(defaults read NSGlobalDomain AppleInterfaceStyle)" "0.301961 0.113725 0.019608 Other 1.000000 0.415686 0.101961 1.000000 Dark"
+  theme --uninstall --theme hyper-ice; is "removing another theme changes nothing" "$(defaults read NSGlobalDomain AppleAccentColor)" 1
+  theme --uninstall; is "the values from before are back" "$code $(global | cmp - "$T/global" && echo same)" "0 same"
+  on hyper-gold; defaults write NSGlobalDomain AppleAccentColor -int 3; theme --uninstall
+  is "an accent that you chose since stays" "$(defaults read NSGlobalDomain AppleAccentColor) $(defaults read NSGlobalDomain AppleInterfaceStyle 2>/dev/null) $(said 'you changed these since.*AppleAccentColor')" "3  1"
+  stub osascript 'exit 1'; on hyper-gold; is "without the permission for dark mode it says where to give it" "$code $(said 'Privacy & Security, Automation')" "1 1"
 }
 
 parts=("$@"); ((${#parts[@]})) || while IFS= read -r p; do parts+=("$p"); done < <(declare -F | sed -n 's/^declare -f test_//p')
