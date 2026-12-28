@@ -69,10 +69,21 @@ limited 300 /bin/bash share/hyper-themes/install-mac.sh --uninstall --only syste
 setup --yes --remove bar monitor; look >"$T/look2"; is "menu bar and colours: everything is back" "$code $(diff "$T/look" "$T/look2")" "0 "
 
 # Themes: Terminal imports the profile for real, once, and gives its earlier default back.
+open -g -a Terminal; sleep 8 # its first start chooses a default profile by itself
 mkdir -p ~/.codex ~/.config/opencode; T1=$(defaults read com.apple.Terminal "Default Window Settings" 2>/dev/null)
 profiles() { defaults export com.apple.Terminal - | plutil -extract "Window Settings" xml1 -o - - | grep -cE '<key>Hyper [A-Z][a-z]+( [0-9]+)?</key>'; }
 setup --yes themes; is "themes: nothing failed" "$code $(results FAILED)" "0 "
 is "themes: Terminal has the profile once, as its default" "$(profiles) $(defaults read com.apple.Terminal "Default Window Settings")" "1 Hyper Black"
+if [[ $(profiles) != 1 ]]; then # what Terminal has and shows instead
+  names() { defaults export com.apple.Terminal - | python3 -c 'import plistlib,sys; d=plistlib.loads(sys.stdin.buffer.read()); print(sorted(d.get("Window Settings", {})), {k: v for k, v in d.items() if isinstance(v, (str, int))})'; }
+  echo "profiles: $(names)"
+  limited 60 osascript -e 'tell application "System Events" to get entire contents of every window of process "Terminal"' 2>&1 | tr ',' '\n' | grep -v 'text area' | cut -c1-300 | head -60
+  limited 60 osascript -e 'tell application "System Events" to get name of every window of every process whose background only is false' 2>&1
+  limited 90 log show --last 1m --style compact --predicate 'process == "Terminal" AND messageType >= 16' 2>&1 | tail -n 30 | cut -c1-300
+  killall Terminal; sleep 3
+  defaults export com.apple.Terminal - | python3 -c 'import plistlib,sys; d=plistlib.loads(sys.stdin.buffer.read()); d.setdefault("Window Settings", {})["Hyper Test"]=dict(plistlib.load(open(sys.argv[1],"rb")), name="Hyper Test"); sys.stdout.buffer.write(plistlib.dumps(d))' share/hyper-themes/terminal/hyper-black.terminal | defaults import com.apple.Terminal -
+  open -g -a Terminal; sleep 8; echo "written by hand, Terminal open: $(names)"; killall Terminal; sleep 3; echo "and closed: $(names)"
+fi
 setup --check themes; is "themes: a check is content" "$code" 0
 setup --yes themes; is "themes: no second profile" "$(profiles)" 1
 setup --yes --remove themes; is "themes: the earlier profile and accent are back" "$code $(defaults read com.apple.Terminal "Default Window Settings" 2>/dev/null) $(defaults read NSGlobalDomain AppleAccentColor)" "0 $T1 5"
@@ -84,6 +95,7 @@ odd="$T/a \"b\" & \$(touch pwned).png"; cp share/hyper-themes/backgrounds/hyper-
 limited 60 osascript -e 'on run argv' -e 'set f to POSIX file (item 1 of argv)' -e 'tell application "System Events" to tell every desktop to set picture to f' -e 'end run' "$odd"; before=$(picture); echo "the earlier picture: $before"
 moving() { limited 300 /bin/bash share/hyper-themes/install-mac.sh --theme "$1" --only wallpaper --live-wallpaper --activate; }
 videos() { find share -name '*.mp4' | grep -c .; }
+git sparse-checkout set --no-cone '/*' '!*.mp4' # an earlier test may have fetched it
 had=$(videos); moving hyper-ember; is "wallpaper: built with Apple's tools, its one video fetched, and it plays" "$? $(/bin/bash $W/wallpaper-ctl.sh status | head -n 1) $(($(videos) - had))" "0 playing 1"
 xcrun swiftc -o "$T/window-check" $W/window-check.swift; is "wallpaper: the window check compiles" "$?" 0
 loop="$live/hyper-ember/01-magma-flow.mp4"; /bin/bash $W/wallpaper-ctl.sh stop

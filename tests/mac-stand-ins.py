@@ -27,7 +27,8 @@ def save(path, data):
 
 
 def absent(domain, key):
-    sys.exit(f"\nThe domain/default pair of ({domain}, {key}) does not exist")
+    # word for word as macOS 27 says it
+    sys.exit(f"Error: Could not find key '{key}' in domain '{domain}'." if data else f"Error: Domain '{domain}' not found.")
 
 
 def typed(flag, value):

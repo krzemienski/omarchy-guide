@@ -70,9 +70,12 @@ packages_do() { bundle install "$1"; }
 # --- settings of macOS, for the `value` kind ------------------------------------------
 # step LABEL value KEY "bool true" pref DOMAIN NAME. Reading and writing both go through `defaults`.
 
+unset_in() { # MESSAGE: `defaults` says that nothing is set. macOS 27 has the first two, earlier ones the last.
+  case $1 in *"Could not find key"* | *"Domain '"*"' not found"* | *"does not exist"*) ;; *) return 1 ;; esac
+}
 pref_get() { # DOMAIN NAME -> "TYPE VALUE", or nothing when it is not set. host:DOMAIN: the settings of this Mac only
   local type now host=(); [[ $1 != host:* ]] || { host=(-currentHost); set -- "${1#host:}" "$2"; }
-  type=$(LC_ALL=C defaults ${host[@]+"${host[@]}"} read-type "$1" "$2" 2>&1) || { [[ $type == *"does not exist"* ]]; return; }
+  type=$(LC_ALL=C defaults ${host[@]+"${host[@]}"} read-type "$1" "$2" 2>&1) || { unset_in "$type"; return; }
   type=${type##* }; now=$(defaults ${host[@]+"${host[@]}"} read "$1" "$2") || return 1
   case $type in
   boolean) [[ $now == 1 ]] && echo "bool true" || echo "bool false" ;;

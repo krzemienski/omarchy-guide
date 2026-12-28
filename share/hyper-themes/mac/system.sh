@@ -15,7 +15,8 @@ rgb_of() { # "#RRGGBB" -> "0.1 0.2 0.3"
 system_get() { # key -> "TYPE VALUE", nothing when it is not set; fails when macOS gives no answer
   local kind now
   kind=$(LC_ALL=C defaults read-type NSGlobalDomain "$1" 2>&1) || {
-    case $kind in *"does not exist"*) return 0 ;; esac
+    # macOS 27 has the first two messages, earlier ones the last.
+    case $kind in *"Could not find key"* | *"Domain '"*"' not found"* | *"does not exist"*) return 0 ;; esac
     return 1
   }
   now=$(defaults read NSGlobalDomain "$1") || return 1
