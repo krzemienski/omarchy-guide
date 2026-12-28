@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "nick.keep-awake",
+  "name": "Keep Awake",
+  "version": "1.0.0",
+  "author": "nick",
+  "description": "Keeps the screen on and stops the system from sleeping",
+  "kinds": [
+    "service",
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "service": "Service.qml",
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Keep Awake",
+    "description": "Keeps the screen on and stops the system from sleeping",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  },
+  "keepLoaded": true
+}

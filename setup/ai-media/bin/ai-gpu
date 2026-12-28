@@ -1,0 +1,58 @@
+#!/bin/bash
+# One GPU, several programs: see who holds it, and make room for one of them.
+#   ai-gpu status                       what is loaded, free memory and heat
+#   ai-gpu chat|image|video [--force]   unload the others
+#   ai-gpu free [--force]               unload everything
+# A running ComfyUI job is left alone unless you add --force.
+set -uo pipefail
+comfy=http://127.0.0.1:8188/api ollama=http://127.0.0.1:11434/api
+force=false; [[ ${2:-} == --force ]] && force=true
+free_mb() { nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits; }
+lms_bin=$HOME/.lmstudio/bin/lms
+# Is LM Studio open? Its server may be off while a model is loaded. Asking lms when it is closed would start it.
+lms_on() { [[ -x $lms_bin ]] && pgrep -f '/(lm-studio|llmster)( |$)' >/dev/null; }
+forge=http://127.0.0.1:7861 # the WebUI itself: asking port 7860 would start it
+forge_on() { curl -s -m 2 -o /dev/null "$forge/"; }
+comfy_busy() { [[ $(curl -s -m 5 "$comfy/queue" | jq '(.queue_running + .queue_pending) | length' 2>/dev/null) -gt 0 ]]; }
+
+free_ollama() {
+  local model
+  curl -s -m 5 "$ollama/ps" | jq -r '.models[]?.name' | while read -r model; do
+    curl -s -m 30 "$ollama/generate" -d "$(jq -n --arg m "$model" '{model: $m, keep_alive: 0}')" >/dev/null && echo "unloaded $model"
+  done
+}
+free_lms() { if lms_on; then "$lms_bin" unload --all >/dev/null 2>&1 && echo "unloaded LM Studio"; fi; }
+free_forge() { if forge_on; then curl -s -m 30 -X POST "$forge/sdapi/v1/unload-checkpoint" >/dev/null && echo "unloaded Stable Diffusion WebUI"; fi; }
+free_omarchy() { omarchy models stop >/dev/null 2>&1; }
+free_comfy() {
+  curl -s -m 2 -o /dev/null "$comfy/system_stats" || return 0
+  if comfy_busy; then
+    $force || { echo "ComfyUI is working. Wait, or add --force to stop it." >&2; exit 1; }
+    curl -s -X POST -H 'Content-Type: application/json' -d '{"clear": true}' "$comfy/queue" >/dev/null
+    curl -s -X POST -H 'Content-Type: application/json' -d '{}' "$comfy/interrupt" >/dev/null
+  fi
+  curl -s -X POST -H 'Content-Type: application/json' -d '{"unload_models": true, "free_memory": true}' "$comfy/free" >/dev/null
+}
+settle() { # memory comes back a moment later: wait until it stops growing
+  local before now; before=$(free_mb)
+  for _ in {1..15}; do sleep 1; now=$(free_mb); ((now <= before + 50)) && break; before=$now; done
+  echo "free GPU memory: $(free_mb) MB"
+}
+
+case ${1:-status} in
+status)
+  echo "Ollama:    $(curl -s -m 5 "$ollama/ps" | jq -r '[.models[]? | "\(.name) (\(.size_vram / 1e9 * 10 | floor / 10) GB on the GPU)"] | if . == [] then "nothing loaded" else join(", ") end')"
+  if lms_on; then echo "LM Studio: $("$lms_bin" ps 2>/dev/null | tr -s '\n ' ' ')"; else echo "LM Studio: off"; fi
+  if curl -s -m 2 -o /dev/null "$comfy/system_stats"; then
+    if comfy_busy; then echo "ComfyUI:   working"; else echo "ComfyUI:   waiting"; fi
+  else echo "ComfyUI:   off"; fi
+  if forge_on; then echo "SD WebUI:  open (last model: $(curl -s -m 5 "$forge/sdapi/v1/options" | jq -r '.sd_model_checkpoint // "none"'))"; else echo "SD WebUI:  off"; fi
+  echo "Omarchy:   $(omarchy models status 2>/dev/null | head -n 1)"
+  nvidia-smi --query-gpu=memory.free,memory.used,temperature.gpu,power.draw --format=csv,noheader,nounits |
+    awk -F', ' '{ printf "GPU:       %s MB free, %s MB used, %d °C, %d W\n", $1, $2, $3, $4 }'
+  ;;
+chat) free_comfy; free_forge; free_lms; free_omarchy; settle ;;
+image | video) free_ollama; free_forge; free_lms; free_omarchy; settle ;;
+free) free_comfy; free_ollama; free_forge; free_lms; free_omarchy; settle ;;
+*) sed -n '2,6p' "$0" | cut -c3-; exit 2 ;;
+esac

@@ -1,0 +1,19 @@
+[Unit]
+Description=Makes room on the graphics card before ComfyUI works
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/python3 -I /usr/local/lib/ai-media/gpu-gate
+Restart=on-failure
+RestartSec=2
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

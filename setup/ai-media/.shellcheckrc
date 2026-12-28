@@ -1,0 +1,4 @@
+# The parts are loaded by name, and share the names set in lib/common.sh.
+external-sources=true
+source-path=SCRIPTDIR
+disable=SC1090,SC1091,SC2154

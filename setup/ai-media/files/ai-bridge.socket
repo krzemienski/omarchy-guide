@@ -1,0 +1,10 @@
+# From the Open WebUI container to @@NAME@@, which itself listens only on this machine.
+[Unit]
+Description=Bridge from Open WebUI to @@NAME@@
+
+[Socket]
+ListenStream=@@GATE@@:@@PORT@@
+FreeBind=yes
+
+[Install]
+WantedBy=sockets.target

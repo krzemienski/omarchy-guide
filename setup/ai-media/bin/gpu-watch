@@ -1,0 +1,45 @@
+#!/bin/bash
+# Log heat, power and memory every 2 seconds, and cancel the ComfyUI job before the laptop suffers.
+#   gpu-watch            until it is stopped; prints the peaks at the end
+# Limits: GPU_MAX_TEMP (90 °C, twice in a row) and RAM_MIN_MB (4096 still available).
+set -uo pipefail
+max_temp=${GPU_MAX_TEMP:-90} min_ram=${RAM_MIN_MB:-4096}
+log=${XDG_STATE_HOME:-$HOME/.local/state}/ai-media/reports/gpu-$(date +%Y%m%dT%H%M%S).tsv
+mkdir -p "$(dirname "$log")"
+peak_gpu=0 peak_cpu=0 peak_vram=0 low_ram=99999999 hot=0 cancelled=
+# shellcheck disable=SC2329  # called by the trap
+report() {
+  echo "peak: GPU $peak_gpu °C, CPU $peak_cpu °C, GPU memory $peak_vram MB; least free RAM $low_ram MB${cancelled:+; CANCELLED: $cancelled}"
+  echo "log: $log"
+  exit 0
+}
+trap report TERM INT
+cpu_temp() {
+  local zone best=0 now
+  for zone in /sys/class/thermal/thermal_zone*; do
+    [[ $(<"$zone/type") == x86_pkg_temp ]] && now=$(($(<"$zone/temp") / 1000)) && ((now > best)) && best=$now
+  done
+  echo "$best"
+}
+cancel() {
+  [[ -z $cancelled ]] || return
+  cancelled=$1
+  curl -s -m 5 -X POST -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:8188/api/interrupt >/dev/null
+  echo "cancelled the job: $1"
+}
+
+printf 'time\tgpu_c\tcpu_c\twatt\tmhz\tvram_mb\tram_available_mb\n' >"$log"
+while :; do
+  IFS=', ' read -r temp watt mhz vram < <(nvidia-smi --query-gpu=temperature.gpu,power.draw,clocks.gr,memory.used --format=csv,noheader,nounits)
+  temp=${temp%.*} cpu=$(cpu_temp) ram=$(awk '/^MemAvailable/ { print int($2 / 1024) }' /proc/meminfo)
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date +%T)" "$temp" "$cpu" "$watt" "$mhz" "$vram" "$ram" >>"$log"
+  ((temp > peak_gpu)) && peak_gpu=$temp
+  ((cpu > peak_cpu)) && peak_cpu=$cpu
+  ((vram > peak_vram)) && peak_vram=$vram
+  ((ram < low_ram)) && low_ram=$ram
+  if ((temp >= max_temp)); then hot=$((hot + 1)); else hot=0; fi
+  ((hot < 2)) || cancel "GPU at $temp °C"
+  ((ram >= min_ram)) || cancel "only $ram MB of RAM left"
+  sleep 2 &
+  wait $!
+done

@@ -1,0 +1,21 @@
+# Add this to ~/.ssh/config on the Mac and fill in the three values in capitals.
+#   ssh thinkpad       a shell
+#   ssh thinkpad-ai    a shell, and the AI pages on this Mac while it is open:
+#     chat http://localhost:18080    images and video http://localhost:18188
+#     Stable Diffusion WebUI http://localhost:17860
+#     Ollama http://localhost:21434  LM Studio http://localhost:11235/v1
+Host thinkpad thinkpad-ai
+  HostName RELAY-HOST
+  Port 2223
+  User LAPTOP-USER
+  IdentityFile ~/.ssh/YOUR-KEY
+  IdentitiesOnly yes
+  ServerAliveInterval 30
+
+Host thinkpad-ai
+  ExitOnForwardFailure yes
+  LocalForward 127.0.0.1:18080 127.0.0.1:8080
+  LocalForward 127.0.0.1:18188 127.0.0.1:8188
+  LocalForward 127.0.0.1:17860 127.0.0.1:7860
+  LocalForward 127.0.0.1:21434 127.0.0.1:11434
+  LocalForward 127.0.0.1:11235 127.0.0.1:1234

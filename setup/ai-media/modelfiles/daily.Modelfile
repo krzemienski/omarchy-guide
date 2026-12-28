@@ -1,0 +1,3 @@
+FROM huihui_ai/Qwen4-abliterated:35b-a3b-UD-IQ4_XS
+PARAMETER num_ctx 65536
+PARAMETER draft_num_predict 2

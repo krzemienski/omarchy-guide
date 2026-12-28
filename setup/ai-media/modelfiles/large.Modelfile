@@ -1,0 +1,2 @@
+FROM hf.co/synthetic0x/NemoChonk-Nano-95B-A7B-Heretic-GGUF:IQ3_XXS
+PARAMETER num_ctx 32768

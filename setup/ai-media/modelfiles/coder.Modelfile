@@ -1,0 +1,4 @@
+FROM ./Muse-Glimmer-1.5-30B-Uncensored-RCO-10650M-IQ3_S_RCO.gguf
+RENDERER glimmer-1.5
+PARSER glimmer
+PARAMETER num_ctx 32768

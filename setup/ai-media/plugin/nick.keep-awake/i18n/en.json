@@ -1,0 +1,5 @@
+{
+  "off": "Keep Awake is off. Click to keep the screen on and stop sleep",
+  "on": "Keep Awake is on. Click to turn it off. Right-click to stay awake with the lid closed",
+  "lid": "Keep Awake is on, also with the lid closed. Right-click to let the lid sleep again"
+}

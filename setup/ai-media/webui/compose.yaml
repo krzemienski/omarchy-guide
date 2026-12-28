@@ -1,0 +1,26 @@
+# Open WebUI on a network of its own, from which only three bridges lead to the model servers.
+# Do not share the machine's network with it: that opens every local service to the web app.
+name: ai-media
+services:
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:v0.14.3@sha256:49abb55aed2a250949a39c37078a997b8ab3df6a4dee1affc3e52f706349d076
+    container_name: open-webui
+    restart: unless-stopped
+    ports: ["127.0.0.1:8080:8080"]
+    env_file: ["${AI_MEDIA_CONF:?}/webui.env"]
+    environment:
+      OLLAMA_BASE_URL: http://172.30.77.1:11434
+      ENABLE_SIGNUP: "false"
+      DEFAULT_MODELS: nick-daily:latest
+    volumes: ["open-webui:/app/backend/data"]
+    networks: [chat]
+    security_opt: ["no-new-privileges:true"]
+volumes:
+  open-webui:
+    name: open-webui
+networks:
+  chat:
+    name: ai-media
+    driver_opts: { com.docker.network.bridge.name: br-ai }
+    ipam:
+      config: [{ subnet: 172.30.77.0/24, gateway: 172.30.77.1 }]
