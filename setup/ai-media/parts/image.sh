@@ -23,6 +23,9 @@ connect_webui() { # the image button in the chat page; your own settings there a
     docker exec -i -w /app/backend open-webui python3 -c "$(<"$KIT/webui/connect-images.py")" 2>/dev/null | tail -n 1)
   case $said in changed) changed "the chat page's image button" ;; same) ok "the chat page's image button" ;; *) fail "the chat page's image button" ;; esac
 }
+webui_images() { # does the chat page really have a ComfyUI image model?
+  [[ $(docker exec -i -w /app/backend open-webui python3 -c "$(<"$KIT/webui/connect-images.py")" --check </dev/null 2>/dev/null | tail -n 1) == ok ]]
+}
 comfy_base() {
   local dir
   if id comfyui >/dev/null 2>&1; then ok "user comfyui"; else
@@ -111,6 +114,7 @@ verify_image() {
   check "its user is not in the docker group" bash -c "! id -nG comfyui | grep -qw docker"
   check "its service cannot see your home folder" bash -c "systemctl show comfyui -p ProtectHome | grep -qx ProtectHome=yes"
   check_models "${image_models[@]}"
+  check "the chat page can make and edit images" webui_images
   $generate || return 0
   made "fast image" zimage
   made "best image" krea
