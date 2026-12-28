@@ -10,6 +10,7 @@ concurrency:
   group: tests-${{ github.ref }}
   cancel-in-progress: true
 
+# Every step runs also after a failed one, so that one run shows all there is.
 jobs:
   linux:
     runs-on: ubuntu-latest
@@ -25,9 +26,12 @@ jobs:
             /*
             !*.mp4
       - run: bash tests/test-setup.sh
-      - run: SETUP_OS=mac bash tests/test-setup.sh
-      - run: tests/test-mac-parts.sh
-      - run: tests/test-bash32.sh
+      - if: ${{ !cancelled() }}
+        run: SETUP_OS=mac bash tests/test-setup.sh
+      - if: ${{ !cancelled() }}
+        run: tests/test-mac-parts.sh
+      - if: ${{ !cancelled() }}
+        run: tests/test-bash32.sh
 
   mac:
     runs-on: xcode-27 # the runner with macOS 27; there is no label macos-27
@@ -46,18 +50,23 @@ jobs:
           sw_vers
           /bin/bash --version | grep -F 'version 3.2'
       - name: Every script is valid for it
+        if: ${{ !cancelled() }}
         run: git ls-files '*.sh' | while IFS= read -r f; do /bin/bash -n "$f" || exit 1; done
       - name: The setup, in a throwaway home
+        if: ${{ !cancelled() }}
         run: |
           /bin/bash tests/test-setup.sh
           /bin/bash tests/test-mac-parts.sh
       - name: A look at every part changes nothing
+        if: ${{ !cancelled() }}
         run: |
           /bin/bash setup.sh --list
           /bin/bash setup.sh --dry-run all
       - name: Homebrew is found also when it is not on PATH
+        if: ${{ !cancelled() }}
         run: PATH=/usr/bin:/bin:/usr/sbin:/sbin /bin/bash setup.sh --dry-run all
       - name: The search for secrets works here
+        if: ${{ !cancelled() }}
         run: |
           brew install -q gitleaks
           /bin/bash tools/check-private.sh
@@ -65,4 +74,5 @@ jobs:
           if /bin/bash tools/check-private.sh; then echo "the planted key was not found"; exit 1; fi
           rm docs/planted.txt
       - name: The steps that change macOS itself
+        if: ${{ !cancelled() }}
         run: /bin/bash tests/test-on-mac.sh

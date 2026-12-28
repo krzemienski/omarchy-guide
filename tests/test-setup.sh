@@ -211,7 +211,7 @@ is "the keys of a Mac in the documentation" "$(awk -F' [|] ' '/[|] Karabiner-Ele
 is "claude plugins: the number in the text" "$(grep -c @ setup/lists/claude-plugins)" "$(grep -oE '[0-9]+ Claude Code plugins' setup/parts/agents.sh | cut -d' ' -f1)"
 is "library: the number in the text" "$(grep -vc '^#' setup/lists/community-themes.tsv)" "$(grep -oE '^about="[0-9]+' setup/parts/library.sh | cut -d'"' -f2)"
 broken=$(git ls-files '*.md' | while read -r f; do
-  grep -oE '\]\([^)#]+' "$f" | cut -c3- | grep -vE '^(https?|mailto):' | while read -r l; do [[ -e $(dirname "$f")/${l%% *} ]] || echo "$f -> $l"; done
+  grep -oE '\]\([^)#]+' "$f" | cut -c3- | grep -vE '^(https?|mailto):' | while read -r l; do [[ -e $(dirname "$f")/${l%% *} || $(git -C "$(dirname "$f")" ls-files -- "${l%% *}") ]] || echo "$f -> $l"; done
 done)
 is "links in the documentation" "$broken" ""
 for f in README.md docs/*.md; do
