@@ -2,7 +2,7 @@
 
 The same `./setup.sh`, for a Mac with an Apple chip and macOS 27. It brings the shortcuts, the ten themes with their moving backgrounds, the shell, the developer tools, the agents and local AI. Nothing of yours is replaced: the Mac may be in use already.
 
-**State of testing.** Every part is tested on Linux with stand-ins for Apple's commands, and under the old bash that macOS brings. It has not been through the [checklist on a real Mac](mac-checklist.md) yet, so expect a rough edge, look first with `--dry-run`, and know that `--remove` takes every part out again.
+**State of testing.** Every part is tested on Linux with stand-ins for Apple's commands, and under the old bash that macOS brings. On a test machine at GitHub with macOS 27, `shell`, `desktop`, `bar`, `monitor`, `themes`, the moving wallpaper and `ai` with a small model are also set up, checked and removed for real. The permissions, the keys under your fingers, and the parts `packages`, `tools`, `agents`, `dictation` and `apps` have not been tried on a Mac: the [checklist](mac-checklist.md) is still open. So expect a rough edge, look first with `--dry-run`, and know that `--remove` takes every part out again.
 
 ## Install
 

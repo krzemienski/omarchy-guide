@@ -23,5 +23,5 @@ the display, and `--status` prints once a second what it does and why it pauses.
 The lock screen and Mission Control's small pictures show the still, because macOS lets no window in there.
 
 What has been tried: it type-checks on Linux against stand-ins for Apple's classes, and its scripts run there against a
-stand-in for launchd. `tests/test-on-mac.sh` is written to build and run it on GitHub's macOS 27. How it looks, on a second display, after sleep and on battery, is on the
+stand-in for launchd. `tests/test-on-mac.sh` builds it on GitHub's macOS 27 and plays it there on one display. How it looks, on a second display, after sleep and on battery, is on the
 [checklist for a real Mac](../../../../docs/mac-checklist.md).

@@ -54,7 +54,7 @@ For people and coding agents who want to change something here. What each part d
 - Plugins run inside that one shell without a sandbox. Titles, app ids, file names and command output are other people's text: show them as `Text.PlainText`, never put them into a shell command, and never load an app id as an image address.
 - Omarchy drops terminal settings and Lua files from a theme that was cloned. The store packages leave them out, so only the installer here gives `hyper-black` its exact terminal colours.
 - An open NVIDIA library keeps a laptop's second card awake, so the monitor lets go of a card that does nothing.
-- The Mac scripts must run in bash 3.2 with the plain tools of macOS. They have never run on a real Mac.
+- The Mac scripts must run in bash 3.2 with the plain tools of macOS. GitHub runs them on macOS 27; nobody has gone through the [checklist](mac-checklist.md) on a Mac of their own yet. What that machine taught: `defaults` words "not set" differently since macOS 27, Terminal names a profile after its file, `open` waits for as long as an app hangs in its start (use `start_app`), and `Pictures` and `pictures` are one name.
 
 ## Tests
 

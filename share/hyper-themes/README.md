@@ -147,10 +147,10 @@ python3 tools/theme-store/build.py --owner YOUR-GITHUB-LOGIN
 tools/theme-store/publish.sh --owner YOUR-GITHUB-LOGIN          # says what it would do
 ```
 
-## What has not been tried on a real Mac
+## What has not been tried on a Mac
 
-The Mac side runs under bash 3.2 with stand-ins for Apple's commands, and `tests/test-on-mac.sh` is written to run it on
-GitHub's macOS 27. How it looks, on a second display, on battery and after sleep, is on the
+The Mac side runs under bash 3.2 with stand-ins for Apple's commands, and `tests/test-on-mac.sh` runs it on GitHub's
+macOS 27: the colours of the system, the profile in Terminal and the moving wallpaper go on and off there. How it looks, on a second display, on battery and after sleep, is on the
 [checklist](../../docs/mac-checklist.md), which nobody has gone through yet.
 
 ## Credits

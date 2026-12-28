@@ -45,7 +45,7 @@ git sparse-checkout set --no-cone '/*' '!*.mp4'
 git checkout main
 ```
 
-Then the same two steps: `./setup.sh --dry-run`, and `./setup.sh`. For the keys, macOS asks you for one far-reaching permission; without it everything else still works. What is different, every key, and the permissions in plain words: [docs/mac.md](docs/mac.md). It has not been through the [checklist on a real Mac](docs/mac-checklist.md) yet.
+Then the same two steps: `./setup.sh --dry-run`, and `./setup.sh`. For the keys, macOS asks you for one far-reaching permission; without it everything else still works. What is different, every key, and the permissions in plain words: [docs/mac.md](docs/mac.md). Most of it is tested on macOS 27 at GitHub; the [checklist for a Mac on a desk](docs/mac-checklist.md) is still open.
 
 ## The parts
 
