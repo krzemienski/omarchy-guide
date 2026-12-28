@@ -18,6 +18,8 @@ cd ~/omarchy-guide
 ./setup.sh all           # or everything, also the large downloads
 ```
 
+If Omarchy itself is behind, as on every new machine, the setup runs `omarchy update` before it installs the first package.
+
 The download is about 1.3 GB on disk, nearly all of it the moving backgrounds, so give it a few minutes.
 
 Want your name in git, your own router or remote access set up in the same go? Fill in [your own values](#your-own-values) first.

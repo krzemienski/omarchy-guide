@@ -2,11 +2,12 @@
 # apply, check, dry (say only) or remove. So one line is the install, the check and the undo.
 # shellcheck shell=bash disable=SC2154  # here, mode and yes come from setup.sh
 
-all_parts=(packages tools shell hardware desktop bar monitor themes ai agents dictation apps remote library)
+# themes come after packages and agents: they are for the terminals, editors and agents that are there by then
+all_parts=(packages tools shell hardware desktop bar monitor ai agents themes dictation apps remote library)
 state=${XDG_STATE_HOME:-$HOME/.local/state}/omarchy-setup
 private_conf=${XDG_CONFIG_HOME:-$HOME/.config}/omarchy-setup/private.conf
 stamp=$(date +%Y%m%dT%H%M%S)
-results=$(mktemp); trap 'rm -f "$results" "$results.src" "$results.added"' EXIT
+results=$(mktemp); trap 'rm -f "$results" "$results.src" "$results.added" "$results.behind" "$results.updated"' EXIT
 case ${SETUP_OS:-$(uname -s)} in Darwin | mac) os=mac ;; *) os=linux ;; esac # SETUP_OS is for tests
 export here state stamp results private_conf os
 

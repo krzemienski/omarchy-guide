@@ -20,7 +20,12 @@ venv_do() {
   uv venv -q --python 3.12 --seed "$HOME/$venv"
 }
 
-uvtool_has() { [[ -d $(uv tool dir)/$1 ]] && uv tool list 2>/dev/null | grep -q "^$1 v"; } # NAME, then what uv gets
+uvtool_has() { # NAME, then what uv gets. One that we installed must also have every `--with` of the list.
+  local to; to=$(uv tool dir)/$1; [[ -d $to ]] && uv tool list 2>/dev/null | grep -q "^$1 v" || return 1
+  made "uvtool $1" || return 0
+  while (($#)); do [[ $1 != --with ]] || { shift; grep -q "name = \"${1%%[<>=]*}\"" "$to/uv-receipt.toml" || return 1; }; shift; done
+}
+uvtool_there() { [[ -d $(uv tool dir)/$1 ]]; }
 uvtool_do() { local name=$1; shift; (($#)) || set -- "$name"; uv tool install -q --python 3.12 "$@" && mark "uvtool $name"; }
 uvtool_undo() { [[ -d $(uv tool dir)/$1 ]] || return 0; marked "uvtool $1" || return 0; uv tool uninstall -q "$1" && unmark "uvtool $1"; }
 

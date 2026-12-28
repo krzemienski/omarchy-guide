@@ -3,7 +3,8 @@
 # shellcheck shell=bash disable=SC2034,SC2154  # used by, and coming from, setup/lib.sh
 
 parts_dir=$here/setup/mac/parts
-all_parts=(packages tools shell desktop themes bar monitor ai agents dictation apps)
+# themes: after the agents that they are for, before the bar that takes their colours
+all_parts=(packages tools shell desktop agents themes bar monitor ai dictation apps)
 
 not_here() { # PART: why a part that Omarchy has does not exist on a Mac, or nothing
   case $1 in
@@ -26,6 +27,7 @@ gate() {
   brew_there || [[ $mode == remove ]] || die 'this needs Homebrew. Install it with the line from https://brew.sh, then run this again:
   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"'
 }
+announce() { :; }
 prepare() { # the settings of every part are merged with jq
   have jq || [[ $mode != apply ]] || { echo "Installing jq, which this setup needs itself."; brew install -q jq; }
   have jq || die "this needs jq: brew install jq"

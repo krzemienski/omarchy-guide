@@ -11,7 +11,7 @@ specify-cli
 trafilatura
 amplifier	git+https://github.com/microsoft/amplifier
 aider-chat	--with pip aider-chat
-openhands
+openhands	--with authlib openhands
 openai-whisper
 browser-use
 vexor	--with tokenizers<1 vexor

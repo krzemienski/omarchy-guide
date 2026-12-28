@@ -21,7 +21,7 @@ binary_do() {
 binary_undo() { [[ -e $HOME/.local/bin/$1 ]] || return 0; marked "binary $1" || return 0; unchanged "$1" || return 0; rm -f -- "$HOME/.local/bin/$1" && unmark "binary $1"; }
 
 aur_has() { pacman -Qq "$1" >/dev/null 2>&1; }
-aur_do() { can_root && omarchy pkg aur add "$1"; }
+aur_do() { can_root && up_to_date && omarchy pkg aur add "$1"; }
 
 steps() {
   local item name url sha member

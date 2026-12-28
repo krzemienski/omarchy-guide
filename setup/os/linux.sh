@@ -23,7 +23,23 @@ can_root() { sudo -n true 2>/dev/null || [[ -t 0 ]] || { note "needs your passwo
 
 packages_list() { want=(); local p; while IFS= read -r p; do want+=("$p"); done < <(read_list "$1"); }
 packages_has() { local want; packages_list "$1"; pacman -Qq "${want[@]}" >/dev/null 2>&1; }
-packages_do() { local want; packages_list "$1"; can_root && omarchy pkg add "${want[@]}"; }
+packages_do() { local want; packages_list "$1"; can_root && up_to_date && omarchy pkg add "${want[@]}"; }
+
+# A new machine still has the package list of its installer, and `omarchy pkg add` installs from that. Then a program
+# comes months old, or does not fit the others. So Omarchy is updated first, at most once in a run.
+behind() { # how many packages; nothing when there is no answer
+  [[ -e $results.behind ]] || { have checkupdates && checkupdates 2>/dev/null | grep -c . >"$results.behind"; }
+  local n; n=$(cat "$results.behind" 2>/dev/null); ((${n:-0})) && echo "$n"
+}
+up_to_date() {
+  local n; n=$(behind) || return 0
+  if [[ ! -e $results.updated ]]; then
+    note "Omarchy has $n newer packages. It is updated first, so that everything fits together."
+    omarchy update -y; echo $? >"$results.updated"
+  fi
+  [[ $(cat "$results.updated") == 0 ]] || { note "Omarchy's own update did not end well: run \`omarchy update\`, then this again"; return 1; }
+}
+announce() { local n; ! n=$(behind) || echo "Omarchy has $n newer packages; it is updated before the first package is installed."; }
 
 # --- a file outside the home folder --------------------------------------------------
 

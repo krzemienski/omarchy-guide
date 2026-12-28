@@ -13,7 +13,7 @@ In a result, **yours** means that something of yours is already there, or that y
 
 ## packages
 
-Four lists in [setup/lists/packages](../setup/lists/packages): `cli`, `containers-cloud`, `languages` and `editors`, installed with `omarchy pkg add`. Delete a line you do not want. Removing the part leaves the packages.
+Four lists in [setup/lists/packages](../setup/lists/packages): `cli`, `containers-cloud`, `languages` and `editors`, installed with `omarchy pkg add`, after `omarchy update` when your Omarchy is behind. Delete a line you do not want. Removing the part leaves the packages.
 
 Three Java versions are in the list. `sudo archlinux-java set java-17-openjdk` chooses which one `java` is.
 
@@ -57,7 +57,7 @@ A widget for the bar with details on hover. What the bar shows, and the limits f
 
 ## themes
 
-Ten themes with 37 moving backgrounds, on flat black: [the gallery](themes.md). `--theme NAME` chooses the one to switch to, `--keep-theme` stays with yours, and `--plain` leaves the moving backgrounds out. An update keeps to what you chose; `--animated` brings them back. Moving backgrounds cost some battery. For Macs and other agents: [share/hyper-themes](../share/hyper-themes/README.md) and [share/hyper-black/agents](../share/hyper-black/agents/README.md).
+Ten themes with 37 moving backgrounds, on flat black: [the gallery](themes.md). `--theme NAME` chooses the one to switch to, `--keep-theme` stays with yours, and `--plain` leaves the moving backgrounds out. Oh My Pi and Claude Code get the same colours once, unless you have chosen a theme there. An update keeps to what you chose; `--animated` brings them back. Moving backgrounds cost some battery. For Macs and other agents: [share/hyper-themes](../share/hyper-themes/README.md) and [share/hyper-black/agents](../share/hyper-black/agents/README.md).
 
 ## ai
 

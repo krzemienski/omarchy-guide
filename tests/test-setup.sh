@@ -194,6 +194,30 @@ flat=$(
 )
 is "whole values: updated and put back, and the first of two lines" "$(joined ' ' <<<"$flat")" '{"roles":{"a":"3"},"other":1} {"roles":{"a":"mine"},"other":1} font = c;font = b'
 is "desktop: the switcher counts only when its piece is on" "$(joined ' ' <<<"$got")" "fine needs the switcher"
+updated() { # NUMBER of newer packages, EXIT of the update -> what ran, in order, for two lists of packages
+  (
+    here=$repo mode=apply part=x; SETUP_OS=linux; source setup/lib.sh; : >"$T/ran"; set +e
+    eval "checkupdates() { seq 1 $1 | grep .; }; omarchy() { echo \"\$*\" >>'$T/ran'; [[ \$1 != update ]] || return $2; }"
+    sudo() { :; }; read_list() { echo "$1"; }
+    packages_do a >/dev/null; echo $?; packages_do b >/dev/null; echo $?
+  ) | joined ' '; joined ';' <"$T/ran"
+}
+is "a new machine is updated once, before its first package" "$(updated 3 0)" "0 0
+update -y;pkg add a;pkg add b"
+is "one that is up to date is not" "$(updated 0 0)" "0 0
+pkg add a;pkg add b"
+is "nothing is installed on top of an update that failed" "$(updated 3 1)" "1 1
+update -y"
+is "a Python tool of ours that lacks a part of the list is installed again" "$(
+  here=$repo mode=check; source setup/lib.sh; source setup/kinds/tools.sh; state=$T/uv; mkdir -p "$T/uv/tools/openhands"
+  uv() { case $2 in dir) echo "$T/uv/tools" ;; list) echo "openhands v1.16.0" ;; esac; }
+  echo '    { name = "openhands" },' >"$T/uv/tools/openhands/uv-receipt.toml"
+  uvtool_has openhands --with authlib openhands && echo "yours stays"; mark "uvtool openhands"
+  uvtool_has openhands --with authlib openhands || echo again
+  echo '    { name = "authlib", specifier = "<2" },' >>"$T/uv/tools/openhands/uv-receipt.toml"; uvtool_has openhands --with 'authlib<2' openhands && echo fine
+)" "yours stays
+again
+fine"
 for file in setup/parts/*.sh; do
   part=$(basename "$file" .sh)
   is "$part is described" "$(grep -c "^## $part\$" docs/parts.md) $(grep -cF "| [\`$part\`]" README.md) $(grep '^all_parts=' setup/lib.sh | grep -cw "$part")" "1 1 1"
@@ -205,6 +229,7 @@ for file in setup/mac/parts/*.sh; do
   part=$(basename "$file" .sh)
   is "$part is described for a Mac" "$(grep -c "^### $part\$" docs/mac.md) $(grep '^all_parts=' setup/os/mac.sh | grep -cw "$part")" "1 1"
 done
+is "themes come after the agents and editors that they are for" "$(for f in setup/lib.sh setup/os/mac.sh; do grep '^all_parts=' $f | grep -oE '\b(packages|agents|themes)\b' | head -n 3 | joined ' '; done | sort -u)" "packages agents themes"
 is "every part of a Mac has a file" "$(for part in $(grep '^all_parts=' setup/os/mac.sh | tr -d '()' | cut -d= -f2); do [[ -e setup/mac/parts/$part.sh ]] || echo "$part"; done)" ""
 # the table of keys says what the rules say
 is "the keys of a Mac in the documentation" "$(awk -F' [|] ' '/[|] Karabiner-Elements/ && /^[|] [A-Z]/ && NF == 4 { sub(/^[|] /, "", $1); print $1 ": " $2 }' docs/mac.md)" "$(jq -r '.rules[].description | ltrimstr("omarchy-guide: ")' setup/files/mac/karabiner-rules.json)"

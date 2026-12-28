@@ -74,6 +74,7 @@ fi
 if [[ $mode == apply || $mode == remove ]] && ! $yes; then
   echo "This will ${mode/apply/set up}:"
   for part in "${chosen[@]}"; do read_about "$part"; printf '  %-10s %s\n' "$part" "$about"; done
+  [[ $mode != apply ]] || announce
   [[ -t 0 ]] || die "there is no terminal to ask in; add --yes, or look first with --dry-run"
   read -r -p "Go on? [y/N] " answer
   [[ $answer == [yY]* ]] || { echo "Nothing changed."; exit 1; }

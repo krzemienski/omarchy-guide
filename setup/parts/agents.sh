@@ -4,7 +4,7 @@ recommended=yes
 # comes from the desktop keyring. No key is ever written to a file. The plugins: setup/lists/claude-plugins.
 
 hermes_has() { omarchy install hermes cli --check >/dev/null 2>&1; }
-hermes_do() { can_root && omarchy install hermes cli --now; }
+hermes_do() { can_root && up_to_date && omarchy install hermes cli --now; }
 
 source "$here/setup/kinds/agents.sh"
 
