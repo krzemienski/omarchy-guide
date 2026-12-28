@@ -3,7 +3,7 @@
 # shellcheck shell=bash disable=SC2034,SC2154  # used by, and coming from, setup/lib.sh
 
 parts_dir=$here/setup/mac/parts
-all_parts=(packages tools shell desktop themes bar monitor agents)
+all_parts=(packages tools shell desktop themes bar monitor ai agents dictation apps)
 
 not_here() { # PART: why a part that Omarchy has does not exist on a Mac, or nothing
   case $1 in
@@ -38,6 +38,7 @@ ollama_context=65536; (($(sysctl -n hw.memsize 2>/dev/null || echo 0) >= 32 * 10
 for_here() {
   sed -e "s#/usr/bin/secret-tool#$router_key#g" -e "s#secret-tool#$router_key#g" -e 's|^#!/usr/bin/bash$|#!/bin/bash|' \
     -e 's/gemma4:12b-it-q4_K_M/gemma4:12b-mlx/g' -e 's/qwen3\.5:9b-q4_K_M/qwen3.5:9b-mlx/g' -e 's/qwen3\.5:9b-q8_0/qwen3.5:9b-mxfp8/g' \
+    -e "s#__HOME__#$HOME#g" -e "s/__CONTEXT__/$ollama_context/" \
     -e 's/desktop keyring/login keychain/' -e 's/^  "\${args\[@\]}"/  ${args[@]+"${args[@]}"}/' \
     -e 's/Check ollama\.service\./Start it with: .\/setup.sh ai/' \
     -e "s/\\(OLLAMA_CONTEXT_LENGTH[>= ]*\\)65536/\\1$ollama_context/" -e "s/\\(\"context\": \\)65536/\\1$ollama_context/" \
@@ -155,3 +156,24 @@ karabiner_undo() {
   ! karabiner_there || note "a rule of this setup that you edited stays in Karabiner"
   rm -f "$karabiner_ours"
 }
+
+# --- programs that start at login ---------------------------------------------------------
+# step LABEL agent NAME FILE: NAME is the label in the file, which goes to ~/Library/LaunchAgents.
+
+agent_print() { launchctl print "gui/$(id -u)/$1" 2>/dev/null; }
+agent_runs() { agent_print "$1" | grep -qE '^[[:space:]]*pid = [0-9]+'; }
+agent_stop() { # `bootout` answers before launchd is done, and a start in between fails
+  local n=0; agent_print "$1" >/dev/null || return 0
+  launchctl bootout "gui/$(id -u)/$1" 2>/dev/null
+  while agent_print "$1" >/dev/null; do n=$((n + 1)); ((n < 100)) || return 1; sleep 0.1; done
+}
+agent_has() { file_has "$2" "Library/LaunchAgents/$1.plist" && agent_runs "$1"; }
+agent_there() { [[ -e $HOME/Library/LaunchAgents/$1.plist ]]; }
+agent_do() {
+  local n=0 at; at=gui/$(id -u); mkdir -p "$HOME/Library/Logs"
+  file_do "$2" "Library/LaunchAgents/$1.plist" && agent_stop "$1" || return 1
+  launchctl enable "$at/$1" 2>/dev/null
+  launchctl bootstrap "$at" "$HOME/Library/LaunchAgents/$1.plist" 2>/dev/null || { sleep 1; launchctl bootstrap "$at" "$HOME/Library/LaunchAgents/$1.plist"; } || return 1
+  while ! agent_runs "$1"; do n=$((n + 1)); ((n < 50)) || { note "it ended at once; its log is in ~/Library/Logs"; return 1; }; sleep 0.1; done
+}
+agent_undo() { agent_stop "$1" && file_undo "$2" "Library/LaunchAgents/$1.plist"; }

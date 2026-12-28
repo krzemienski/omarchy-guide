@@ -306,6 +306,48 @@ no"
 0 1 "
 }
 
+test_ai() {
+  local plist=$HOME/Library/LaunchAgents/com.omarchy-setup.ollama.plist
+  stub curl '[ -f "$HOME/other" ] || { [ -f "$HOME/launchd.job" ] && ! grep -q dead "$HOME/launchd.job"; }'
+  stub lsof 'printf "p1\nccom.ollama\n"'
+  cat >"$T/stubs/ollama" <<'S'
+#!/bin/sh
+l=$HOME/models; touch "$l"
+case $1 in
+list) echo "NAME ID"; cat "$l" ;;
+pull) echo "$2" >>"$l" ;;
+rm) grep -vx "$2" "$l" >"$l.n"; mv "$l.n" "$l" ;;
+esac
+S
+  chmod +x "$T/stubs/ollama"; echo mine:1b >"$HOME/models"
+  real --yes ai; is "local AI" "$code $(count FAILED) $(grep -c . "$HOME/models")" "0 0 5"
+  is "Ollama listens on this Mac only, without a cloud, with 64k for 32 GB" "$("$python" -I -c 'import plistlib,sys; e=plistlib.load(open(sys.argv[1],"rb"))["EnvironmentVariables"]; print(e["OLLAMA_HOST"], e["OLLAMA_NO_CLOUD"], e["OLLAMA_CONTEXT_LENGTH"])' "$plist")" "127.0.0.1:11434 1 65536"
+  is "claude-local names the model for Apple's chips and runs under bash 3.2" "$(grep -c 'gemma4:12b-mlx' "$HOME/.local/bin/claude-local") $(head -n 1 "$HOME/.local/bin/omp-local") $(/bin/bash -n "$HOME/.local/bin/claude-local" && /bin/bash -n "$HOME/.local/bin/omp-local" && echo fine)" "1 #!/bin/bash fine"
+  stub claude 'echo "$ANTHROPIC_BASE_URL $ANTHROPIC_MODEL $*"'; is "claude-local starts Claude Code on it" "$(/bin/bash "$HOME/.local/bin/claude-local" -p hi)" "http://127.0.0.1:11434 gemma4:12b-mlx --setting-sources user --model gemma4:12b-mlx --autocompact 100k -p hi"
+  real --check ai; is "a check is content" "$code" 0
+  echo dead >"$HOME/launchd.job"; real --check ai; is "an Ollama that has ended does not pass" "$code $(count differs)" "1 1"
+  real --yes ai; is "and is started again" "$code" 0
+  real --yes --remove ai; is "removing stops it and takes only our models" "$code $(cat "$HOME/models") $(ls "$plist" "$HOME/launchd.job" "$HOME/.local/bin/claude-local" 2>/dev/null)" "0 mine:1b "
+  touch "$HOME/other"; real --yes ai; is "another Ollama is named and left alone" "$code $(said 'already answers on port 11434 (com.ollama)') $(cat "$HOME/models") $(ls "$plist" 2>/dev/null)" "0 1 mine:1b "
+  rm "$HOME/other"; stub sysctl 'echo 8589934592'; real --dry-run ai; is "with 8 GB no model is pulled, and the context is shorter" "$(count skipped) $(said '32k context')" "1 1"
+}
+
+test_dictation() {
+  real --yes dictation; is "dictation: the keys are named, as something only you can set" "$code $(count skipped) $(said 'Push to Talk to Ctrl+D and Toggle Recording to Ctrl+Shift+D')" "0 1 1"
+  real --check dictation; is "and a check does not call them wrong" "$code" 0
+}
+
+test_apps() {
+  local d=$HOME/Library/Preferences/com.apple.LaunchServices f; f=$d/com.apple.launchservices.secure.plist
+  choose() { mkdir -p "$d"; "$python" -I -c 'import plistlib,sys; plistlib.dump({"LSHandlers": [{"LSHandlerURLScheme": "mailto", "LSHandlerRoleAll": "x"}, {"LSHandlerURLScheme": "https", "LSHandlerRoleAll": sys.argv[1]}]}, open(sys.argv[2], "wb"))' "$1" "$f"; }
+  stub pgrep '[ -f "$HOME/chrome-runs" ]'
+  choose org.mozilla.firefox; touch "$HOME/chrome-runs" "$HOME/ran.log"
+  real --yes apps; is "Chrome is open: it waits, and says to close it" "$code $(said '^  waiting .*close Chrome') $(grep -c 'open -a' "$HOME/ran.log")" "0 1 0"
+  rm "$HOME/chrome-runs"; real --yes apps; is "then macOS asks, and it waits for you" "$code $(said '^  waiting .*accept the dialog') $(grep -c 'default-browser' "$HOME/ran.log")" "0 1 1"
+  choose com.google.Chrome; real --yes apps; is "accepted" "$code $(count ok)" "0 2"
+  real --yes --remove apps; is "removing names your earlier browser" "$code $(said 'your earlier browser was org.mozilla.firefox')" "0 1"
+}
+
 parts=("$@"); ((${#parts[@]})) || while IFS= read -r p; do parts+=("$p"); done < <(declare -F | sed -n 's/^declare -f test_//p')
 for p in "${parts[@]}"; do
   (begin "$p"; "test_$p"; echo "$passed $failed $SECONDS" >"$W/$p.result") >"$W/$p.log" 2>&1 &

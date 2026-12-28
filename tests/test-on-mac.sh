@@ -93,4 +93,16 @@ is "agents: the key comes from the keychain" "$(/bin/bash setup/files/mac/router
 is "agents: no key, no answer" "$(/bin/bash setup/files/mac/router-key lookup service omniroute host other.example 2>/dev/null; echo $?)" 44
 security delete-keychain "$chain"
 
+# Local AI with one very small model.
+printf 'qwen3:0.6b\t0.5 GB\ta test\n' >setup/lists/mac/ollama-models.tsv
+printf 'brew "ollama"\n' >setup/lists/mac/ai.Brewfile
+setup --yes ai; is "ai: nothing failed" "$code $(results FAILED)" "0 "
+is "ai: Ollama listens on this Mac only" "$(lsof -nP -iTCP:11434 -sTCP:LISTEN | awk 'NR > 1 { print $9 }' | sort -u)" "127.0.0.1:11434"
+setup --check ai; is "ai: a check is content" "$code" 0
+is "ai: the model answers" "$(curl -fsS --max-time 240 http://127.0.0.1:11434/api/generate -d '{"model":"qwen3:0.6b","prompt":"Say hi","stream":false,"options":{"num_predict":8}}' | jq -r .done)" true
+setup --yes --remove ai; is "ai: stopped, and its model is gone" "$code $(curl -fsS --max-time 2 http://127.0.0.1:11434/api/version 2>/dev/null) $(find ~/.ollama/models/manifests -name '0.6b' 2>/dev/null)" "0  "
+ollama serve >/dev/null 2>&1 & other=$!; sleep 5; setup --yes ai; is "ai: another Ollama is named and left alone" "$code $(grep -c 'already answers on port 11434' "$T/out") $(find ~/.ollama/models/manifests -name '0.6b' 2>/dev/null)" "0 1 "
+kill $other; setup --yes --remove ai
+for f in setup/files/mac/ollama.plist; do plutil -lint "$f" >/dev/null; is "ai: Apple reads $f" "$?" 0; done
+
 echo "passed: $passed, failed: $failed"; ((failed == 0))

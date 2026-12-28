@@ -1,0 +1,5 @@
+# Local models in the form for Apple's chips: name, download, what for. Each runs alone; with less than 16 GB of memory none fits well.
+gemma4:12b-mlx	7.7 GB	claude-local and omp-local, chat and pictures
+qwen3.5:9b-mlx	8.9 GB	a second opinion, small and quick
+qwen3.5:9b-mxfp8	11 GB	the same, more exact
+qwen3-embedding:4b	2.5 GB	search by meaning (vexor)
