@@ -40,12 +40,16 @@ so keep the two together):
 ./install.sh --theme hyper-ember --activate  # copy one theme and switch to it
 ```
 
-The installer asks the question once: it only copies files until you say `--activate`.
+The installer only copies files until you say `--activate`.
+
+`./setup.sh themes` in the root of this repository installs all ten in every part that is here and switches the desktop.
+It switches Oh My Pi and Claude Code once, unless you have chosen a theme there; with `--theme NAME` it switches them too.
 
 | Option | What it does |
 |---|---|
 | `--theme NAME` or `--theme all` | One theme or all ten (default: all) |
 | `--only omarchy,ghostty,omp,claude,vscode` | Only these parts (default: the ones found on this machine) |
+| `--with LIST` | These parts as well as the ones found |
 | `--animated` / `--plain` | Which kind. Default: animated. Both together installs both |
 | `--activate` | Also switch to the theme. Needs one theme and one kind |
 | `--dry-run` | Say what would happen, change nothing |
@@ -88,6 +92,7 @@ highlight and folder colours. A few details:
 - Ghostty reads `~/.config/ghostty`. A config in `~/Library/Application Support/com.mitchellh.ghostty`
   is read after it and wins, so `--activate` edits whichever file holds your `theme` line. An open Ghostty reloads.
 - Terminal imports the profile once and makes it the default. iTerm2 lists the profile; you choose it once by hand.
+- Hermes is found after its first start, and aider only when `yq` is there, which edits its settings.
 - VS Code: if `code` is not on your PATH, the installer finds it inside the app.
 - `wallpaper` puts the stills in `~/Library/Application Support/hyper-themes/`. With `--activate` the first one becomes
   the picture of every desktop in view, and `--uninstall` puts each display's earlier one back.
@@ -116,8 +121,9 @@ file per colour scheme and no animated kind.
 
 It removes only files it installed (a file you changed since is left, with a message) and puts back
 what `--activate` changed: the Ghostty `theme` line, Oh My Pi's `theme.dark`, Claude Code's `theme`, VS Code's
-`workbench.colorTheme`, the Omarchy theme and the Mac desktop picture. Before `--activate` edits a
-file it saves a copy next to it, named `<file>.hyper-themes-backup-<time>`. A record of what was
+`workbench.colorTheme` and the Omarchy theme; on a Mac also kitty, Terminal, the other agents, macOS's colours and the
+desktop picture. Before `--activate` edits a file it saves a copy next to it, named `<file>.hyper-themes-backup-<time>`,
+or `<file>.NAME-backup-<time>` for OpenCode, Codex, Qwen, Hermes and aider. A record of what was
 installed is in `~/.local/state/hyper-themes/`. The VS Code extension holds all ten themes, so
 `--theme all --uninstall` removes it; a single theme leaves it.
 

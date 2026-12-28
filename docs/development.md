@@ -1,6 +1,6 @@
 # Working on this repository
 
-For people and coding agents who want to change something here. What each part does is in its own README; this page has the reasons and the limits that the code cannot show.
+For people and coding agents who want to change something here. What each part does is in [parts.md](parts.md); this page has the reasons and the limits that the code cannot show.
 
 ## Where to start
 
@@ -33,7 +33,7 @@ For people and coding agents who want to change something here. What each part d
 
 **An installer touches only what it can prove is its own**, by a recorded checksum. Anything else is saved first or left alone, and if it cannot be saved the step fails.
 
-**Switching a theme sets only Omarchy's.** Omarchy carries its theme on to terminals and editors. Setting one there too would pin it, and the next `omarchy theme set` would no longer reach it.
+**Switching a theme sets only Omarchy's.** Omarchy carries its theme on to terminals and editors. Setting one there too would pin it, and the next `omarchy theme set` would no longer reach it. Oh My Pi and Claude Code do not follow Omarchy, so those two are switched once, and only where you have chosen no theme.
 
 **No scene is used by two themes, and scene 1 is the one in the theme's picture.** The same scene in another colour was taken for the same theme. A test guards the first half.
 
@@ -82,4 +82,4 @@ tools/hyper-themes/tests/test-install.sh    # the theme installer
 tools/agent-themes/test-install             # themes for the other agents
 ```
 
-They need no special machine. The Mac's own parts run in throwaway homes with stand-ins for `defaults`, `launchctl` and the rest (`tests/mac-stand-ins.py`). A throwaway `HOME` alone is no sandbox: the suites also unset every `XDG_*`, or the installers would follow those to your real settings. On every push GitHub also runs them on macOS 27 (`.github/workflows/mac.yml`), together with `tests/test-on-mac.sh`, which changes real macOS settings and therefore refuses to start anywhere else. The desktop was tried with real key presses in a virtual Omarchy, which is not part of this repository. If you change a desktop piece, start with `--dry-run`, then try it in a virtual machine, or with the console rescue from the [README](../README.md#if-something-goes-wrong) at hand.
+They need no special machine. The Mac's own parts run in throwaway homes with stand-ins for `defaults`, `launchctl` and the rest (`tests/mac-stand-ins.py`). A throwaway `HOME` alone is no sandbox: the suites also unset every `XDG_*`, or the installers would follow those to your real settings. On every push GitHub runs the first four on Linux, and the setup's and the Mac's tests also on macOS 27 (`.github/workflows/mac.yml`), together with `tests/test-on-mac.sh`, which changes real macOS settings and therefore refuses to start anywhere else. The desktop was tried with real key presses in a virtual Omarchy, which is not part of this repository. If you change a desktop piece, start with `--dry-run`, then try it in a virtual machine, or with the console rescue from the [README](../README.md#if-something-goes-wrong) at hand.

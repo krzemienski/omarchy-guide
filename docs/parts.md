@@ -55,10 +55,6 @@ Four settings of Omarchy's own bar, made with `omarchy bar`. The cities are in [
 
 A widget for the bar with details on hover. What the bar shows, and the limits for a notification, are set with `omarchy bar set`: [share/system-monitor](../share/system-monitor/README.md).
 
-## themes
-
-Ten themes with 37 moving backgrounds, on flat black: [the gallery](themes.md). `--theme NAME` chooses the one to switch to, `--keep-theme` stays with yours, and `--plain` leaves the moving backgrounds out. Oh My Pi and Claude Code get the same colours once, unless you have chosen a theme there. An update keeps to what you chose; `--animated` brings them back. Moving backgrounds cost some battery. For Macs and other agents: [share/hyper-themes](../share/hyper-themes/README.md) and [share/hyper-black/agents](../share/hyper-black/agents/README.md).
-
 ## ai
 
 For NVIDIA cards; without one the part says so and does nothing.
@@ -83,6 +79,10 @@ Claude Code, Oh My Pi, OpenCode, Codex, Gemini, Cursor, Grok, Qwen, Amp, aichat 
   ```
 
   The links to them are made again for every agent. Removing the part leaves them; to take them out, delete `~/.local/share/agent-library` and the links that led there.
+
+## themes
+
+Ten themes with 37 moving backgrounds, on flat black: [the gallery](themes.md). `--theme NAME` chooses the one to switch to, `--keep-theme` stays with yours, and `--plain` leaves the moving backgrounds out. Oh My Pi and Claude Code get the same colours once, unless you have chosen a theme there. An update keeps to what you chose; `--animated` brings them back. Moving backgrounds cost some battery. For Macs and other agents: [share/hyper-themes](../share/hyper-themes/README.md) and [share/hyper-black/agents](../share/hyper-black/agents/README.md).
 
 ## dictation
 

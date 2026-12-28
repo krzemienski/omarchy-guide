@@ -4,6 +4,7 @@ What a script cannot or should not do for you. Take what you use.
 
 1. **Restart once** after the first run, so new packages and settings are all in use. Some commands, such as `rust-analyzer`, are only found after it.
 2. **Compare:** `./setup.sh --check` should end with "This machine has everything these parts describe."
+3. **Docker** asks for `sudo` on a new Omarchy. `omarchy setup security sudoless docker` changes that after a restart, but then every program you run can take over the machine as root, without a password.
 
 ## Sign in
 

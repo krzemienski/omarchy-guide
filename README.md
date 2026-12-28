@@ -18,7 +18,7 @@ cd ~/omarchy-guide
 ./setup.sh all           # or everything, also the large downloads
 ```
 
-If Omarchy itself is behind, as on every new machine, the setup runs `omarchy update` before it installs the first package. It asks for your password twice at the start; after that you can leave it alone for the ten minutes or so that it takes.
+If Omarchy itself is behind, as on every new machine, the setup runs `omarchy update` before it installs the first package. It asks for your password twice at the start, and may ask again later, so look in now and then. On a new virtual machine the recommended parts took ten to seventeen minutes; a slow connection makes it longer.
 
 The download is about 1.3 GB on disk, nearly all of it the moving backgrounds, so give it a few minutes.
 
@@ -59,8 +59,8 @@ Then the same two steps: `./setup.sh --dry-run`, and `./setup.sh`. For the keys,
 | [`desktop`](docs/parts.md#desktop) | GNOME-style shortcuts, tiling, app switcher, overview, touchpad and touchscreen gestures |
 | [`bar`](docs/parts.md#bar) | 12-hour clock with five cities, solid background, battery in percent |
 | [`monitor`](docs/parts.md#monitor) | processor, memory, network, disk, sensors and battery in the bar |
-| [`themes`](docs/parts.md#themes) | the ten Hyper themes, also for Ghostty, Oh My Pi, Claude Code and VS Code |
 | [`agents`](docs/parts.md#agents) | eleven coding agents, their settings, 55 Claude Code plugins, your own router and skills |
+| [`themes`](docs/parts.md#themes) | the ten Hyper themes, also for Ghostty, Oh My Pi, Claude Code and VS Code |
 | [`dictation`](docs/parts.md#dictation) | hold Ctrl+D and talk |
 | [`apps`](docs/parts.md#apps) | Chrome as the browser, the Hyper terminal, and AppImages that install like real apps |
 | **Only when you name them, or with `all`** | |

@@ -32,6 +32,7 @@ bash install.sh --activate   # also switch each agent to hyper-black
 
 | Option | What it does |
 |---|---|
+| `--theme NAME` | Another of the ten [Hyper themes](../../hyper-themes/README.md) (default: `hyper-black`). The others cover OpenCode, Codex, Qwen, Hermes and Aider here |
 | `--only omp,claude,...` | Only these agents (default: every agent found on your machine) |
 | `--activate` | Also select hyper-black in each agent. Each settings file is backed up first (`<file>.hyper-black-backup-<time>`) |
 | `--dry-run` | Print what would happen and change nothing |
@@ -40,7 +41,7 @@ bash install.sh --activate   # also switch each agent to hyper-black
 Agent names: `omp`, `pi`, `claude`, `opencode`, `gemini`, `qwen`, `hermes`, `codex`, `aider`, and
 `vscode` (only when named in `--only`).
 
-The installer only ever writes files named `hyper-black.*` in theme folders, and it is safe to run
+The installer only ever writes files named after the theme (`hyper-black.*`) in theme folders, and it is safe to run
 again. It honors `PI_CODING_AGENT_DIR`, `CLAUDE_CONFIG_DIR`, `XDG_CONFIG_HOME`, `GEMINI_CLI_HOME`,
 `HERMES_HOME` and `CODEX_HOME`. Copying files needs only bash. `--activate` also uses `jq` (JSON
 settings), `yq` (aider), Python 3.11+ (Codex's TOML) and each agent's own CLI where it has one

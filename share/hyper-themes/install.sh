@@ -63,7 +63,7 @@ usage() {
     echo
     echo "On a Mac the parts are the terminals ghostty, kitty, iterm2 and terminal; the agents omp, claude, opencode,"
     echo "codex, qwen, hermes and aider; vscode; and wallpaper (the still as the desktop picture)."
-    echo "  Only when named with --only: system (dark mode, accent, highlight and folder colours of macOS)."
+    echo "  Only when named with --only or --with: system (dark mode, accent, highlight and folder colours of macOS)."
     echo "  --live-wallpaper   also build the Swift player that plays the theme's first loop as the desktop"
     echo "                     picture; with --activate it plays now and at every login. --plain --activate ends it"
   fi

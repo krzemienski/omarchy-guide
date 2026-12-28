@@ -22,7 +22,7 @@ on_has() { # switched once; after that your choice stays, unless you name a them
   [[ $(theme_now) == "$1" ]] && return
   [[ -z ${SETUP_THEME:-} ]] && { [[ $(theme_now) == hyper-* ]] || made "theme switched"; } && yours=yours
 }
-# Only the desktop: Omarchy carries its theme on to the terminals and editors, and one set there would stay put.
+# Only the desktop: Omarchy carries its theme on to the terminals and editors, and one set there would stay put. look_do has the two that it does not reach.
 on_do() { bash "$tool" --theme "$wanted" "$kind" --only omarchy --activate >/dev/null && mark "theme switched"; }
 # The same colours in the programs that are here; the themes above may have been installed before them.
 apps_here() { local c list=""; for c in ghostty omp claude; do ! have $c || list+=,$c; done; ! have code || list+=,vscode; echo "${list#,}"; }

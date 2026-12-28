@@ -145,6 +145,6 @@ behind. `appimage-remove <id>` still cleans those up afterwards.
 
 ## Files
 
-- `appimage-install` and `appimage-remove` (this folder) are the source. `~/.local/bin/` holds symlinks to them.
+- `appimage-install` and `appimage-remove` (this folder) are the source. `./setup.sh apps` copies them to `~/.local/bin/`.
 - Installed apps live in `~/.local/share/appimages/<id>/`, with entries in `~/.local/share/applications/` and icons
   in `~/.local/share/icons/hicolor/`.

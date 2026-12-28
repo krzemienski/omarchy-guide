@@ -1,7 +1,7 @@
 # Desktop video on a Mac
 
 A small player that shows a looping video as the desktop picture, on every display and every Space, under the icons.
-`./setup.sh themes` and `install-mac.sh --live-wallpaper --activate` build it on your Mac and start it at every login.
+`./setup.sh themes` and `install-mac.sh --theme NAME --live-wallpaper --activate` build it on your Mac and start it at every login.
 
 Files: `HyperWallpaper.swift` (the player), `build.sh`, `wallpaper-ctl.sh`, `com.hyper-themes.wallpaper.plist.template`,
 and `window-check.swift`, which only the tests on GitHub use.
@@ -22,6 +22,5 @@ the display, and `--status` prints once a second what it does and why it pauses.
 
 The lock screen and Mission Control's small pictures show the still, because macOS lets no window in there.
 
-What has been tried: it type-checks on Linux against stand-ins for Apple's classes, and its scripts run there against a
-stand-in for launchd. `tests/test-on-mac.sh` builds it on GitHub's macOS 27 and plays it there on one display. How it looks, on a second display, after sleep and on battery, is on the
+What has been tried: its scripts run on Linux against a stand-in for launchd. `tests/test-on-mac.sh` builds it on GitHub's macOS 27 and plays it there on one display. How it looks, on a second display, after sleep and on battery, is on the
 [checklist for a real Mac](../../../../docs/mac-checklist.md).

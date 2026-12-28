@@ -75,6 +75,10 @@ Your `~/.zshrc` stays yours and gets one line, which loads `~/.config/omarchy-se
 
 The keys above. Our rules are merged into your Karabiner settings by name: your own rules, devices and profiles are not touched, a rule of ours that you edit or delete stays that way, and removing the part takes only ours out. New shortcuts and gestures of macOS count from the next login.
 
+### agents
+
+The same agents, settings and plugins. Antigravity takes the place of Gemini CLI, which Homebrew has switched off. The key of your own router is stored in the login keychain. Like the keyring on Linux, that protects it from other people and not from programs you run yourself.
+
 ### themes
 
 The ten themes in Ghostty, kitty, iTerm2, Terminal, VS Code, Claude Code, Oh My Pi, OpenCode, Codex, Qwen, Hermes and aider, whichever are there; and in macOS itself: dark mode, the nearest of Apple's eight accent colours, and the exact colours for highlights and folders, which some programs show only after a new login. iTerm2 wants the profile chosen once by hand.
@@ -91,11 +95,7 @@ A 12-hour clock with the weekday, the battery in percent, a solid menu bar, and 
 
 ### ai
 
-Ollama with four models in the form for Apple's chips (30 GB), Jupyter, `claude-local`, `omp-local` and vexor. Ollama answers only on this Mac. If you have an Ollama already, from its app or from Homebrew's services, it is left alone and the setup says so. The context is 64k with 32 GB of memory or more, otherwise 32k, and with less than 16 GB no model is downloaded.
-
-### agents
-
-The same agents, settings and plugins. Antigravity takes the place of Gemini CLI, which Homebrew has switched off. The key of your own router is stored in the login keychain. Like the keyring on Linux, that protects it from other people and not from programs you run yourself.
+Only when you name it (`./setup.sh ai`) or with `all`. Ollama with four models in the form for Apple's chips (30 GB), Jupyter, `claude-local`, `omp-local` and vexor. Ollama answers only on this Mac. If you have an Ollama already, from its app or from Homebrew's services, it is left alone and the setup says so. The context is 64k with 32 GB of memory or more, otherwise 32k, and with less than 16 GB no model is downloaded.
 
 ### dictation
 
@@ -111,4 +111,4 @@ Chrome as the default browser. macOS asks you to confirm. The Hyper terminal is 
 
 ## Taking it out
 
-`./setup.sh --remove all` puts your settings and files back. Five things stay, because macOS keeps them from scripts or because you may need them: Homebrew packages, the permissions you gave, the default browser, desktop pictures on Spaces that are not in view, and the router's key in your keychain.
+`./setup.sh --remove all` puts your settings and files back. Some things stay, because macOS keeps them from scripts or because you may need them: Homebrew packages, the Python environment `~/.local/share/venvs/dev312`, the permissions you gave, the default browser, desktop pictures on Spaces that are not in view, and the router's key in your keychain.

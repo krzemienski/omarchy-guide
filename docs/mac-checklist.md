@@ -7,7 +7,7 @@ First write down three things to compare at the end: your accent colour, your de
 ## Install
 
 - [ ] The commands of the [README](../README.md#on-a-mac) work as written, and no video was downloaded.
-- [ ] `./setup.sh --dry-run` names every part and changes nothing.
+- [ ] `./setup.sh --dry-run` goes through every part but `ai`, and changes nothing.
 - [ ] `./setup.sh` ends without a line that says FAILED.
 - [ ] Each permission is announced before macOS asks for it.
 - [ ] After the permissions and a new login, `./setup.sh --check` finds nothing missing.

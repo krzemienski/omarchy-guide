@@ -21,6 +21,7 @@ Workspace keys walk the workspaces that exist: an empty one in the middle is ski
 | In the overview: next workspace | Super+PageDown, scroll | nothing | PageUp, PageDown, Home, End, scroll, swipe, Super+number, or a click on the strip | apps |  | overview-spaces |
 | In the overview: move a window | drag it to a workspace | nothing | drag it to a workspace | apps |  | drag rows |
 | In the overview: close a window | the cross on its picture | nothing | the cross on its picture | apps |  | close |
+| In the overview: leave it, and stay on the workspace that is shown | Escape | nothing | Escape; with a search typed in, the first press clears it | apps |  | quick-escape |
 | All apps | Super+A | Super+Alt+Space | unchanged |  | `super_a = "apps"` | T55apps |
 | Select all | none | Super+A | unchanged |  |  | select-all |
 | Omarchy menu | none | Super+Space | Super+Alt+Shift+Space | apps |  | T50menu |
