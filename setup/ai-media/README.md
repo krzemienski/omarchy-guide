@@ -50,7 +50,7 @@ comfy-run video-quality --image photo.png    # larger and slower; the clip start
 ```
 
 Chat and images take turns on the card by themselves: `ai-gpu-gate` sits in front of ComfyUI, lets a
-reply finish, unloads the chat model before a new job, and frees ComfyUI after two idle minutes.
+reply finish, unloads the chat model before a new job, and frees ComfyUI after 30 idle seconds.
 
 Models: `nick-daily` (general, reads images), `nick-fast`, `nick-coder`, `nick-large` (slow).
 

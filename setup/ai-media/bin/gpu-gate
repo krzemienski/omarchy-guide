@@ -2,13 +2,13 @@
 """Stands in front of ComfyUI, because the graphics card holds a chat model or an image model, not both.
 
 Everything passes through unchanged. Before a new job, the chat models are unloaded; a reply that is
-still being written is finished first. When ComfyUI has had no job for two minutes, its memory is freed.
+still being written is finished first. When ComfyUI has had no job for 30 seconds, its memory is freed.
 """
 import asyncio, json, re, time, urllib.request
 
 LISTEN, COMFY, OLLAMA = ("127.0.0.1", 8188), ("127.0.0.1", 8187), "http://127.0.0.1:11434/api"
 NEW_JOB = re.compile(rb"POST (/api)?/prompt[ ?]")
-IDLE = 120
+IDLE = 30  # a chat model that loads while ComfyUI holds memory runs mostly on the CPU, and stays slow
 last_job = 0.0  # 0: nothing to free
 
 
@@ -67,7 +67,7 @@ async def free_when_idle():
     global last_job
     comfy = "http://%s:%d/api" % COMFY
     while True:
-        await asyncio.sleep(10)
+        await asyncio.sleep(5)
         if not last_job:
             continue
         try:
