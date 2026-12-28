@@ -22,7 +22,7 @@ granted_do() {
   note "macOS will now ask you to let Karabiner-Elements control this Mac. It reads and changes every key, so it needs"
   note "that; its source is open. WhichSpace needs the same to move windows. Both are under:"
   note "$override. If one is not listed, add it with +."
-  open -g -a Karabiner-Elements 2>/dev/null; open -g -a WhichSpace 2>/dev/null
+  start_app -g -a Karabiner-Elements; start_app -g -a WhichSpace
   return 1 # it is done when Karabiner says so
 }
 

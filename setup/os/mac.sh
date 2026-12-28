@@ -122,6 +122,7 @@ hotkey_set() { # NEW NUMBER
 key_combo() { printf '{"enabled":true,"value":{"parameters":[%s,%s,%s],"type":"standard"}}' "$@"; } # CHARACTER KEY MODIFIERS
 
 within() { perl -e 'alarm shift; exec @ARGV or exit 127' "$@"; } # SECONDS COMMAND...: a Mac has no `timeout`
+start_app() { { within 20 open "$@" </dev/null; } 2>/dev/null; } # `open` waits for as long as an app hangs in its start
 app_version() { defaults read "${SETUP_APPS:-/Applications}/$1.app/Contents/Info" CFBundleShortVersionString 2>/dev/null; }
 
 # --- rules in Karabiner-Elements --------------------------------------------------------

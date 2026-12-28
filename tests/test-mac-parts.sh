@@ -28,7 +28,7 @@ begin() { # a home, and the commands of a Mac
   cat >"$T/stubs/osascript" <<'S'
 #!/bin/sh
 echo "osascript $*" >>"$HOME/ran.log"
-p=$HOME/pictures; [ -f "$p" ] || { : >"$HOME/old.png"; printf '1\t%s\n' "$HOME/old.png" >"$p"; } # one line for each desktop in view
+p=$HOME/desktops.tsv; [ -f "$p" ] || { : >"$HOME/old.png"; printf '1\t%s\n' "$HOME/old.png" >"$p"; } # one line for each desktop in view
 case "$*" in
 *"dark mode to true"*) defaults write NSGlobalDomain AppleInterfaceStyle -string Dark ;;
 *"dark mode to false"*) defaults delete NSGlobalDomain AppleInterfaceStyle ;;
@@ -113,8 +113,8 @@ test_shell() {
   echo 'export LATER=1' >>"$HOME/.zshrc"; real --yes shell; is "a second run leaves it alone" "$(count done) $(grep -c 'omarchy-setup/zshrc' "$HOME/.zshrc")" "0 1"
   if zsh=$(command -v zsh); then
     stub python3 'echo "python3 $*"'
-    mkdir "$T/few"; ln -s "$(command -v sh)" "$T/few/sh" # as on a Mac, there is no `python`
-    try() { (cd "$HOME" && env -u NODE_OPTIONS -u JAVA_HOME -u VIRTUAL_ENV ZDOTDIR="$HOME" PATH="$T/stubs:$T/few" "$zsh" -d -i -c "$1" 2>&1); }
+    mkdir "$T/few"; ln -s "$(command -v sh)" "$T/few/sh" # as on a Mac, there is no `python`; a real Homebrew puts its own in front
+    try() { (cd "$HOME" && env -u NODE_OPTIONS -u JAVA_HOME -u VIRTUAL_ENV ZDOTDIR="$HOME" PATH="$T/stubs:$T/few" "$zsh" -d -i -c "path=('$T/stubs' \$path); $1" 2>&1); }
     is "zsh starts without a word, with yours and ours" "$(try 'print $MINE $LATER $NODE_OPTIONS $omz_loaded; python -V; pip3 list')" "1 1 --max-old-space-size=16384 1
 python3 -V
 python3 -m pip list"
@@ -122,7 +122,8 @@ python3 -m pip list"
     is "oh-my-zsh is not loaded twice" "$(try 'print $omz_loaded')" 1
     cat "$T/zshrc2" >"$HOME/.zshrc"
   fi
-  real --yes --remove shell; is "undo takes our line out and leaves yours" "$code $(tail -n 1 "$HOME/.zshrc") $(grep -c omarchy-setup "$HOME/.zshrc") $(cat "$HOME/.p10k.zsh") $(grep -c . "$HOME/.config/ghostty/config")" "0 export LATER=1 0 mine too 0"
+  real --yes --remove shell; is "a path in a name is shown as it was" "$(said '^  removed  ~/.zshrc loads them')" 1
+  is "undo takes our line out and leaves yours" "$code $(tail -n 1 "$HOME/.zshrc") $(grep -c omarchy-setup "$HOME/.zshrc") $(cat "$HOME/.p10k.zsh") $(grep -c . "$HOME/.config/ghostty/config")" "0 export LATER=1 0 mine too 0"
 }
 
 test_desktop() {
@@ -175,6 +176,9 @@ test_bar() {
   is "Stats was started again once for each part" "$(grep -c 'open -g -a Stats' "$HOME/ran.log")" 2
   real --check bar monitor; is "a check is content" "$code" 0
   real --yes monitor --theme hyper-ice; is "another theme brings its colours" "$(defaults read eu.exelban.Stats CPU_mini_color)" "$(sed -n 's/^accent = "\(.*\)"/custom:\1/p' share/hyper-themes/palettes/hyper-ice.toml)"
+  cp "$T/stubs/open" "$T/open"; stub open 'exec sleep 100'
+  real --yes monitor --theme hyper-ember; is "an app that hangs in its start does not hold the setup up" "$code $(count FAILED) $(said 'Stats did not start')" "0 0 1"
+  cp "$T/open" "$T/stubs/open"
   real --yes --remove bar monitor; is "removing brings every value back" "$code $(prefs | cmp - "$T/prefs" && echo same)" "0 same"
 }
 
@@ -283,7 +287,7 @@ test_library() { # your own skills, packed on Linux
 }
 
 test_wallpaper() {
-  local pics=$HOME/pictures live="$HOME/Library/Application Support/hyper-themes/live" plist=$HOME/Library/LaunchAgents/com.hyper-themes.wallpaper.plist name old
+  local pics=$HOME/desktops.tsv live="$HOME/Library/Application Support/hyper-themes/live" plist=$HOME/Library/LaunchAgents/com.hyper-themes.wallpaper.plist name old
   name='/a "b" & $(touch pwned) `touch pwned2` \'"'"'c.png'; old=$HOME/Pictures$name; mkdir -p "$HOME/Pictures/a"; : >"$HOME/Pictures/second.png"
   mkdir -p "$(dirname "$old")"; : >"$old"
   printf '1\t%s\n7\t%s\n' "$old" "$HOME/Pictures/second.png" >"$pics"; cp "$pics" "$T/pics"

@@ -7,7 +7,14 @@ repo=$(cd "$(dirname "$0")/.." && pwd); cd "$repo" || exit 1
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 passed=0 failed=0
 is() { if [[ $2 == "$3" ]]; then passed=$((passed + 1)); echo "ok   $1"; else failed=$((failed + 1)); printf 'FAIL %s\n  got:  %s\n  want: %s\n' "$1" "$2" "$3"; fi; }
-setup() { echo "\$ ./setup.sh $*"; /bin/bash ./setup.sh "$@" </dev/null >"$T/out" 2>&1; code=$?; cat "$T/out"; }
+# What it says is shown at once, and after ten minutes it is ended with all that it started: then the log says where it hung.
+limited() { perl -e '$t = shift; $p = fork; if (!$p) { setpgrp; exec @ARGV or exit 127 } $SIG{ALRM} = sub { print "ENDED: it took more than $t seconds\n"; kill "TERM", -$p; sleep 3; kill "KILL", -$p; exit 124 }; alarm $t; waitpid $p, 0; exit($? & 127 ? 128 + ($? & 127) : $? >> 8)' "$@"; }
+setup() {
+  local shown
+  echo "\$ ./setup.sh $*"; : >"$T/out"; tail -n +1 -f "$T/out" & shown=$!
+  limited 600 /bin/bash ./setup.sh "$@" </dev/null >>"$T/out" 2>&1; code=$?
+  sleep 1; { kill $shown; wait $shown; } 2>/dev/null
+}
 results() { sed -n '/^== Result/,$p' "$T/out" | awk -v w="$1" '$1 == w && $2 ~ /^[0-9]+$/ { print $2 }'; }
 
 # The way to get the repository without its videos, word for word as the README has it.
@@ -57,8 +64,8 @@ look >"$T/look"
 setup --yes bar monitor; is "menu bar: nothing failed" "$code $(results FAILED)" "0 "
 setup --check bar monitor; is "menu bar: a check is content" "$code" 0
 is "menu bar: Stats kept the clocks while it ran" "$(sleep 5; pgrep -x Stats >/dev/null && defaults export eu.exelban.Stats - | plutil -extract Clock_list raw -o - - | base64 -d | jq length)" 5
-/bin/bash share/hyper-themes/install-mac.sh --theme hyper-ember --only system --activate; is "macOS in the colours of a theme" "$? $(defaults read NSGlobalDomain AppleAccentColor) $(defaults read NSGlobalDomain AppleInterfaceStyle)" "0 1 Dark"
-/bin/bash share/hyper-themes/install-mac.sh --uninstall --only system; is "and back" "$? $(defaults read NSGlobalDomain AppleAccentColor)" "0 5"
+limited 300 /bin/bash share/hyper-themes/install-mac.sh --theme hyper-ember --only system --activate; is "macOS in the colours of a theme" "$? $(defaults read NSGlobalDomain AppleAccentColor) $(defaults read NSGlobalDomain AppleInterfaceStyle)" "0 1 Dark"
+limited 300 /bin/bash share/hyper-themes/install-mac.sh --uninstall --only system; is "and back" "$? $(defaults read NSGlobalDomain AppleAccentColor)" "0 5"
 setup --yes --remove bar monitor; look >"$T/look2"; is "menu bar and colours: everything is back" "$code $(diff "$T/look" "$T/look2")" "0 "
 
 # Themes: Terminal imports the profile for real, once, and gives its earlier default back.
@@ -72,10 +79,10 @@ setup --yes --remove themes; is "themes: the earlier profile and accent are back
 
 # The moving wallpaper: built here, on real displays, under the real launchd.
 W=share/hyper-themes/mac/wallpaper; live="$HOME/Library/Application Support/hyper-themes/live"
-picture() { osascript -e 'tell application "System Events" to get picture of desktop 1'; }
+picture() { limited 60 osascript -e 'tell application "System Events" to get picture of desktop 1'; }
 odd="$T/a \"b\" & \$(touch pwned).png"; cp share/hyper-themes/backgrounds/hyper-ice/*crystal.png "$odd"
-osascript -e 'on run argv' -e 'set f to POSIX file (item 1 of argv)' -e 'tell application "System Events" to tell every desktop to set picture to f' -e 'end run' "$odd"; before=$(picture); echo "the earlier picture: $before"
-moving() { /bin/bash share/hyper-themes/install-mac.sh --theme "$1" --only wallpaper --live-wallpaper --activate; }
+limited 60 osascript -e 'on run argv' -e 'set f to POSIX file (item 1 of argv)' -e 'tell application "System Events" to tell every desktop to set picture to f' -e 'end run' "$odd"; before=$(picture); echo "the earlier picture: $before"
+moving() { limited 300 /bin/bash share/hyper-themes/install-mac.sh --theme "$1" --only wallpaper --live-wallpaper --activate; }
 videos() { find share -name '*.mp4' | grep -c .; }
 had=$(videos); moving hyper-ember; is "wallpaper: built with Apple's tools, its one video fetched, and it plays" "$? $(/bin/bash $W/wallpaper-ctl.sh status | head -n 1) $(($(videos) - had))" "0 playing 1"
 xcrun swiftc -o "$T/window-check" $W/window-check.swift; is "wallpaper: the window check compiles" "$?" 0
@@ -87,7 +94,7 @@ is "wallpaper: every display is ready and plays past the end of the video" "$(ta
 moving hyper-ember && moving hyper-ice && moving hyper-ember; is "wallpaper: switched three times in a row it still plays" "$? $(/bin/bash $W/wallpaper-ctl.sh check "$loop" && echo plays)" "0 plays"
 rm "$loop"; launchctl kill TERM "gui/$(id -u)/com.hyper-themes.wallpaper"; sleep 45
 is "wallpaper: without its video it does not start over and over" "$(n=$(grep -c 'cannot read' "$HOME/Library/Logs/hyper-themes/hyper-wallpaper.log"); echo $((n >= 1 && n <= 2))) $(/bin/bash $W/wallpaper-ctl.sh check || echo ended)" "1 ended"
-/bin/bash share/hyper-themes/install-mac.sh --uninstall --only wallpaper; is "wallpaper: gone, with the earlier picture back and no command run" "$? $(picture) $(ls "$live/hyper-wallpaper" ~/Library/LaunchAgents/com.hyper-themes.wallpaper.plist pwned "$T/pwned" 2>/dev/null)" "0 $before "
+limited 300 /bin/bash share/hyper-themes/install-mac.sh --uninstall --only wallpaper; is "wallpaper: gone, with the earlier picture back and no command run" "$? $(picture) $(ls "$live/hyper-wallpaper" ~/Library/LaunchAgents/com.hyper-themes.wallpaper.plist pwned "$T/pwned" 2>/dev/null)" "0 $before "
 
 # The router's key, in a keychain of its own.
 chain=$T/test.keychain-db; security create-keychain -p test "$chain"; security unlock-keychain -p test "$chain"

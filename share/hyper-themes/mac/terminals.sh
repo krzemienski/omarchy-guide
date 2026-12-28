@@ -74,7 +74,7 @@ terminal_activate() { # theme
   if [ $DRY -eq 1 ]; then would terminal "import the profile \"$title\" and make it the default"; return 0; fi
   imported=$(state_get terminal imported)
   if ! terminal_has "$title"; then # opening the file again would make a second one, "Hyper Black 1"
-    open "$HERE/terminal/$1.terminal"
+    { perl -e 'alarm 20; exec @ARGV' open "$HERE/terminal/$1.terminal" </dev/null; } 2>/dev/null # it waits for as long as Terminal hangs in its start
     while ! terminal_has "$title"; do
       n=$((n + 1))
       [ $n -le 20 ] || { fail terminal "macOS did not import $(tilde "$HERE/terminal/$1.terminal"); open it by hand and run this again"; return 1; }

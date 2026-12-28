@@ -13,7 +13,7 @@ browser_set() { # macOS asks before it changes this, and lets only the browser i
   elif pgrep -xq "Google Chrome"; then waits="close Chrome, then run this part again: it only asks while it starts"
   else
     waits="accept the dialog of macOS that asks about your default browser"
-    open -a "Google Chrome" --args --make-default-browser
+    start_app -a "Google Chrome" --args --make-default-browser
   fi
 }
 

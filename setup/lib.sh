@@ -54,6 +54,10 @@ summary() {
   esac
 }
 
+quoted() { # WORD...: for eval. bash 3.2 leaves a ~ in front as it is, and eval would make a path of it.
+  local word q
+  for word; do printf -v q %q "$word"; [[ $q != '~'* ]] || q="\\$q"; printf '%s ' "$q"; done
+}
 # step LABEL KIND [ARGS...]: KIND_has tests, KIND_do makes it so, KIND_undo takes it back. With
 # KIND_there a check can tell an older or changed one ("differs") from one that is not there.
 # A step counts as done only when its own test passes afterwards. A test that finds something of
@@ -61,7 +65,7 @@ summary() {
 # logout or a dialog sets `waits` to what it waits for.
 step() {
   local _label=$1 _kind=$2 yours="" waits=""; shift 2
-  if [[ $mode == remove ]]; then undo+=("$(printf '%q ' "$_label" "$_kind" "$@")"); return; fi
+  if [[ $mode == remove ]]; then undo+=("$(quoted "$_label" "$_kind" "$@")"); return; fi
   if "${_kind}_has" "$@"; then line "${yours:-ok}" "$_label"; return; fi
   case $mode in
   check)

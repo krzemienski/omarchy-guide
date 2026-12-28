@@ -76,4 +76,5 @@ jobs:
           rm docs/planted.txt
       - name: The steps that change macOS itself
         if: ${{ !cancelled() }}
+        timeout-minutes: 30
         run: /bin/bash tests/test-on-mac.sh
