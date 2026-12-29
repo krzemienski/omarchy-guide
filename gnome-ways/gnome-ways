@@ -30,11 +30,15 @@ modules="$hypr/gnome_ways"
 user_settings="$hypr/gnome_ways_user.lua"
 shell_json="$HOME/.config/omarchy/shell.json"
 hooks="$HOME/.config/omarchy/hooks"
+plugins="$HOME/.config/omarchy/plugins"
 share="$HOME/.local/share/gnome-ways"
 state="${XDG_STATE_HOME:-$HOME/.local/state}/gnome-ways"
 hook=gnome-ways-version-check
 hook_types=(post-update post-boot)
 old_script="-- >>> omarchy-gnome-tiling >>>"
+owed="$state/shell-restart-owed"
+workspace_layouts="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/workspace-layouts"
+layout_sizes="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/gnome-ways-layouts" # unset over some kinds of SSH
 
 dry=0 yes=0 replace=0 force=0
 
@@ -222,6 +226,90 @@ replace_file() { # FILE, new content on stdin
   cat >"$new" && [[ -s $new ]] && chmod --reference="$target" -- "$new" && mv -f -- "$new" "$target" || { rm -f -- "$new"; return 1; }
 }
 
+# --- a piece's shell plugin -----------------------------------------------------
+# A piece may bring one, in plugins/PIECE. It is installed as gnomeways.PIECE.
+
+plugin_ids() { # of every piece in this copy, on or off
+  local dir
+  for dir in "$pkg"/plugins/*/; do [[ ! -d $dir ]] || printf 'gnomeways.%s\n' "$(basename -- "$dir")"; done
+}
+plugin() { timeout -k 2 3 omarchy plugin "$@" >/dev/null 2>&1; }
+rescan() { timeout -k 2 2 omarchy-shell shell rescanPlugins >/dev/null 2>&1 || true; }
+enabled() { jq -e --arg id "$1" 'any(.plugins[]?; .id == $id)' "${2:-$shell_json}" >/dev/null 2>&1; }
+
+# The shell keeps a plugin's code in memory, even after the plugin is gone, so changed files need a new shell. Omarchy
+# refuses that while the screen is locked. So the shell that still has the old code is written down before the files
+# change, and that stays until another one runs, whether from here or from a new login.
+running_shell() { # its process and when that started, or nothing
+  # Without a UTF-8 locale, as over SSH, a warning comes before the answer.
+  LC_ALL=C.UTF-8 timeout -k 2 3 quickshell list -a -j 2>/dev/null |
+    jq -r 'first(.[] | select(.config_path | endswith("/shell/shell.qml"))) | "\(.pid) \(.launch_time)"' 2>/dev/null || true
+}
+owe_restart() { mkdir -p "$state" && running_shell >"$owed"; }
+renew_shell() { # fails when the old code is still running
+  local now
+  [[ -e $owed ]] || return 0
+  hc version >/dev/null 2>&1 || return 1
+  now=$(running_shell)
+  if [[ -z $now || $now == "$(cat -- "$owed")" ]]; then
+    # It also fails when the shell is up but notifications are late, so what runs afterwards decides, not its answer.
+    timeout -k 5 75 omarchy restart shell >/dev/null 2>&1 || true
+    now=$(running_shell)
+  fi
+  [[ -n $now && $now != "$(cat -- "$owed")" ]] && rm -f -- "$owed"
+}
+
+put_plugin() { # PIECE
+  local id="gnomeways.$1" from="$pkg/plugins/$1" _
+  omarchy plugin validate "$from"
+  if ! diff -rq -- "$from" "$plugins/$id" >/dev/null 2>&1; then
+    owe_restart
+    rm -rf -- "${plugins:?}/$id"
+    mkdir -p "$plugins"
+    cp -r -- "$from" "$plugins/$id"
+  fi
+  renew_shell || info "Omarchy Shell could not be restarted now (is the screen locked?). $id is new from your next login, or when you run this again."
+  for _ in {1..20}; do # a new plugin takes the shell a moment to notice
+    rescan
+    if plugin enable "$id"; then return; fi
+    sleep 0.5
+  done
+  echo "Omarchy did not accept the plugin $id." >&2
+  return 1
+}
+
+# Takes a plugin out of the shell, or out of its settings file when the shell does not answer.
+drop_plugin() { # ID
+  local text _
+  if enabled "$1"; then
+    # The shell answers before it has saved, so give the file a moment before editing it here.
+    if plugin disable "$1"; then
+      for _ in {1..20}; do enabled "$1" || break; sleep 0.1; done
+    fi
+    if enabled "$1"; then
+      text=$(jq --arg id "$1" '.plugins |= map(select(.id != $id))' "$shell_json") &&
+        printf '%s\n' "$text" | replace_file "$shell_json" || return 1
+    fi
+  fi
+  [[ -e $plugins/$1 ]] || return 0
+  rm -rf -- "${plugins:?}/${1:?}" || return 1
+  rescan
+}
+
+# What a piece leaves outside the Hyprland settings. There is no way back from here, so a step that fails only warns.
+clean_up() { # PIECE
+  local file
+  if [[ -d $pkg/plugins/$1 ]]; then
+    drop_plugin "gnomeways.$1" || warn "the plugin gnomeways.$1 could not be taken out; it is in $plugins"
+  fi
+  [[ $1 == layouts ]] || return 0
+  # Workspaces with a layout of ours go back to Omarchy's automatic one; other saved layouts are the user's.
+  for file in "$workspace_layouts"/*.lua "$workspace_layouts"/*.lua.new; do
+    if grep -qF 'lua:gnome-ways-' -- "$file" 2>/dev/null; then rm -f -- "$file" || warn "$file could not be removed"; fi
+  done
+  rm -f -- "$layout_sizes" || warn "$layout_sizes could not be removed"
+}
+
 # --- saving and restoring -----------------------------------------------------
 
 save_to() { # DIR
@@ -237,6 +325,11 @@ save_to() { # DIR
   { cd "$hooks" 2>/dev/null && find . -type f | sort; } >"$1/hooks" || true
   find "$HOME/.config/omarchy/plugins" -mindepth 1 -maxdepth 1 -printf '%f\n' 2>/dev/null | sort >"$1/plugins" || true
   cp -- "$state/pieces" "$1/pieces" 2>/dev/null || : >"$1/pieces"
+  local id
+  mkdir -p "$1/plugin-code"
+  for id in $(plugin_ids); do
+    [[ ! -d $plugins/$id ]] || cp -rL -- "$plugins/$id" "$1/plugin-code/"
+  done
 }
 put_back() { # COPY FILE: writes through a link, and never empties the file it reads from
   if [[ ! -f $1 || $1 -ef $2 ]]; then return 1; fi
@@ -311,11 +404,13 @@ apply() {
   before=$(reload_errors) || before=""
 
   step "Installing"
-  # From here on, any failure or Ctrl+C puts the files back.
+  # From here on, any failure or Ctrl+C puts the files back. A second Ctrl+C must not stop that halfway.
   failed() {
-    trap - EXIT INT TERM
+    trap - EXIT
+    trap '' INT TERM HUP
     set +e
-    if [[ -d $backup/apps ]]; then GNOME_APPS_BACKUP="$backup/apps" "$apps/install.sh" --restore >/dev/null 2>&1; fi
+    echo "Failed. Putting everything back; this can take a minute." >&2
+    # The keyboard first. The shell is slow, or may not answer at all.
     rm -rf -- "$modules"
     [[ ! -d $backup/hypr/gnome_ways ]] || cp -a -- "$backup/hypr/gnome_ways" "$modules"
     put_back "$backup/hypr/bindings.lua" "$bindings"
@@ -323,12 +418,58 @@ apply() {
     if [[ -d $share.old ]]; then rm -rf -- "$share"; mv -- "$share.old" "$share"; fi
     rm -rf -- "$share.new"
     cp -- "$backup/pieces" "$state/pieces"
-    [[ -s $state/pieces ]] || { rm -f -- "$state/pieces"; drop_hooks; rm -rf -- "$share"; }
+    [[ -s $state/pieces ]] || { rm -f -- "$state/pieces"; drop_hooks; }
     hc reload >/dev/null 2>&1
-    echo "Failed. Your configuration is back as it was." >&2
+    if [[ -d $backup/apps ]]; then
+      GNOME_APPS_BACKUP="$backup/apps" "$apps/install.sh" --restore >/dev/null 2>&1
+      put_back "$backup/hypr/bindings.lua" "$bindings"
+    fi
+    local id
+    for id in $(plugin_ids); do put_plugin_back "$id"; done
+    renew_shell
+    if is_back; then
+      echo "Your configuration is back as it was." >&2
+    else
+      echo "Not everything could be put back. What was there is in $backup" >&2
+    fi
+    [[ -e $state/pieces ]] || rm -rf -- "$share"
     exit 1
   }
-  trap failed EXIT INT TERM
+  put_plugin_back() { # ID
+    if [[ ! -d $backup/plugin-code/$1 ]]; then
+      drop_plugin "$1"
+      return
+    fi
+    if ! diff -rq -- "$backup/plugin-code/$1" "$plugins/$1" >/dev/null 2>&1; then
+      owe_restart
+      rm -rf -- "${plugins:?}/$1"
+      cp -r -- "$backup/plugin-code/$1" "$plugins/"
+      renew_shell
+      rescan
+    fi
+    if enabled "$1" "$backup/shell.json"; then
+      enabled "$1" || plugin enable "$1"
+    elif enabled "$1"; then
+      plugin disable "$1"
+    fi
+  }
+  is_back() {
+    local id
+    cmp -s -- "$backup/hypr/bindings.lua" "$bindings" && cmp -s -- "$backup/hypr/hyprland.lua" "$main" || return 1
+    if [[ -d $backup/hypr/gnome_ways ]]; then
+      diff -rq -- "$backup/hypr/gnome_ways" "$modules" >/dev/null 2>&1 || return 1
+    elif [[ -e $modules ]]; then
+      return 1
+    fi
+    for id in $(plugin_ids); do
+      if [[ -d $backup/plugin-code/$id ]]; then
+        diff -rq -- "$backup/plugin-code/$id" "$plugins/$id" >/dev/null 2>&1 || return 1
+      elif [[ -e $plugins/$id ]] || enabled "$id"; then
+        return 1
+      fi
+    done
+  }
+  trap failed EXIT INT TERM HUP
 
   if [[ $pkg != "$share" ]]; then
     # Swapped in whole, so the console undo command is never missing.
@@ -336,6 +477,7 @@ apply() {
     mkdir -p "$share.new/gnome-apps" "$share.new/pieces"
     cp -r -- "$pkg"/{gnome-ways,hypr,hooks,tested-versions} "$share.new/"
     [[ ! -d $pkg/pieces ]] || cp -r -- "$pkg/pieces" "$share.new/"
+    [[ ! -d $pkg/plugins ]] || cp -r -- "$pkg/plugins" "$share.new/"
     cp -r -- "$apps"/{install.sh,gnome_apps.lua,keys,plugin} "$share.new/gnome-apps/"
     [[ ! -d $share ]] || mv -- "$share" "$share.old"
     mv -- "$share.new" "$share"
@@ -347,6 +489,7 @@ apply() {
       GNOME_APPS_BACKUP="$backup/apps" "$apps/install.sh"
     else
       cp -- "$pkg/hypr/gnome_ways/$piece.lua" "$modules/"
+      [[ ! -d $pkg/plugins/$piece ]] || put_plugin "$piece"
     fi
     is_applied "$piece" || echo "$piece" >>"$state/pieces"
   done
@@ -361,7 +504,7 @@ apply() {
   else
     warn "Hyprland does not answer, so this was not checked. It loads at your next login."
   fi
-  trap - EXIT INT TERM
+  trap - EXIT INT TERM HUP
   rm -rf -- "$share.old"
   step "Done"
   info "Take one piece out:  $share/gnome-ways remove PIECE"
@@ -386,6 +529,7 @@ remove() {
   save_to "$state/backups/$(date +%Y%m%dT%H%M%S.%N)"
   take_out "$piece"
   write_blocks
+  clean_up "$piece"
   hc reload >/dev/null 2>&1 || warn "Hyprland does not answer; this takes effect when it next loads its settings."
   info "Removed $piece."
 }
@@ -423,6 +567,7 @@ undo() {
   # Also when the list of pieces was lost.
   if apps_is_ours; then "$apps/install.sh" --uninstall >/dev/null; fi
   write_blocks
+  for piece in $(known_pieces); do clean_up "$piece"; done
   drop_hooks
   rm -rf -- "$modules"
   settle_bytes

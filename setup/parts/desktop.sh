@@ -1,9 +1,9 @@
-about="GNOME-style shortcuts, tiling, app switcher, overview by workspace, touchpad and touchscreen gestures"
+about="GNOME-style shortcuts, tiling, window layouts, app switcher, overview by workspace, touchpad and touchscreen gestures"
 recommended=yes
 # The tool behind it, with a page of its own: gnome-ways/README.md
 ways=$here/gnome-ways/gnome-ways
 installed=$HOME/.local/share/gnome-ways
-pieces=(apps tiling workspaces shortcuts touchpad touchscreen animations)
+pieces=(apps tiling layouts workspaces shortcuts touchpad touchscreen animations)
 
 on() { grep -qxF -- "$1" "$HOME/.local/state/gnome-ways/pieces" 2>/dev/null; }
 chosen() { [[ -s $HOME/.local/state/gnome-ways/pieces ]]; } # an update keeps to the pieces that are on
@@ -11,7 +11,8 @@ piece_has() {
   if on "$1"; then current; else chosen && yours=yours; fi
 }
 piece_there() { on "$1"; }
-current() { [[ -d $installed ]] && diff -rq -x lab -x .git -x .gitignore -x "*.md" -x gnome-apps "$here/gnome-ways" "$installed" >/dev/null && { ! on apps || diff -rq -x .git "$here/share/gnome-apps/plugin" "$HOME/.config/omarchy/plugins/gnomeways.apps" >/dev/null 2>&1; }; }
+same_plugin() { ! on "$1" || diff -rq -x .git "$here/$2" "$HOME/.config/omarchy/plugins/gnomeways.$1" >/dev/null 2>&1; }
+current() { [[ -d $installed ]] && diff -rq -x lab -x .git -x .gitignore -x "*.md" -x gnome-apps "$here/gnome-ways" "$installed" >/dev/null && same_plugin apps share/gnome-apps/plugin && same_plugin layouts gnome-ways/plugins/layouts; }
 
 # All pieces in one go: they are checked together, and one reload is enough.
 all_has() { chosen && current; }

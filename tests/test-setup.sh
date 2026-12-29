@@ -183,6 +183,8 @@ got=$(
   here=$repo mode=check; source setup/lib.sh; source setup/parts/desktop.sh
   mkdir -p "$HOME/.local/state/gnome-ways" "$installed"; cp -r gnome-ways/. "$installed/"; echo tiling >"$HOME/.local/state/gnome-ways/pieces"
   all_has && echo fine; echo apps >>"$HOME/.local/state/gnome-ways/pieces"; all_has || echo "needs the switcher"
+  echo layouts >"$HOME/.local/state/gnome-ways/pieces"; all_has || echo "needs the chooser"
+  mkdir -p "$HOME/.config/omarchy/plugins"; cp -r gnome-ways/plugins/layouts "$HOME/.config/omarchy/plugins/gnomeways.layouts"; all_has && echo "has it"
 )
 flat=$(
   here=$repo mode=apply; source setup/lib.sh; state=$T/flat; mkdir -p "$state/json/omp"; k=omp/x.json
@@ -196,7 +198,7 @@ flat=$(
   printf 'font = a\nfont = b\n' >"$HOME/fonts"; line_set 'font = c' fonts '^font *=' first; joined ';' <"$HOME/fonts"
 )
 is "whole values: updated and put back, and the first of two lines" "$(joined ' ' <<<"$flat")" '{"roles":{"a":"3"},"other":1} {"roles":{"a":"mine"},"other":1} font = c;font = b'
-is "desktop: the switcher counts only when its piece is on" "$(joined ' ' <<<"$got")" "fine needs the switcher"
+is "desktop: the switcher and the chooser count only when their piece is on" "$(joined ' ' <<<"$got")" "fine needs the switcher needs the chooser has it"
 updated() { # NUMBER of newer packages, EXIT of the update -> what ran, in order, for two lists of packages
   (
     here=$repo mode=apply part=x; SETUP_OS=linux; source setup/lib.sh; : >"$T/ran"; set +e
