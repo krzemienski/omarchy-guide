@@ -56,7 +56,7 @@ Then the same two steps: `./setup.sh --dry-run`, and `./setup.sh`. For the keys,
 | [`packages`](docs/parts.md#packages) | about 60 developer packages: command line tools, containers and clouds, languages, editors |
 | [`tools`](docs/parts.md#tools) | what pacman does not have: Python and Node tools, more language versions, checked GitHub releases |
 | [`shell`](docs/parts.md#shell) | zsh with oh-my-zsh and powerlevel10k, Ghostty, Hack Nerd Font, larger text |
-| [`desktop`](docs/parts.md#desktop) | GNOME-style shortcuts, tiling, app switcher, overview, touchpad and touchscreen gestures |
+| [`desktop`](docs/parts.md#desktop) | GNOME-style shortcuts, tiling, a layout picker, app switcher, overview, touchpad and touchscreen gestures |
 | [`bar`](docs/parts.md#bar) | 12-hour clock with five cities, solid background, battery in percent |
 | [`monitor`](docs/parts.md#monitor) | processor, memory, network, disk, sensors and battery in the bar |
 | [`agents`](docs/parts.md#agents) | eleven coding agents, their settings, 55 Claude Code plugins, your own router and skills |
@@ -102,6 +102,7 @@ cp setup/private.example.conf ~/.config/omarchy-setup/private.conf
 | Tap Super, or three fingers up | see the windows of a workspace, and search everything |
 | Super+Space; hold Super to step on | go to the last app |
 | Super+Left, Right, Up, Down | left half, right half, maximize, restore |
+| Super+Y | arrange the windows side by side, in rows, or around one large one |
 | Ctrl+Left, Right, or three fingers sideways | next workspace |
 | Super+Shift+Left, Right, or four fingers sideways | take the window along |
 | Hold Ctrl+D | dictate |

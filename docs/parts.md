@@ -35,9 +35,15 @@ zsh with completions, history and the powerlevel10k prompt. Ghostty and tmux sta
 
 ## desktop
 
-GNOME's way of working in seven pieces: apps, tiling, workspaces, shortcuts, touchpad, touchscreen and animations. The setup switches all of them on. [gnome-ways/README.md](../gnome-ways/README.md) has the pieces, their settings and their limits, and [SHORTCUTS.md](../gnome-ways/SHORTCUTS.md) every key.
+GNOME's way of working in eight pieces: apps, tiling, layouts, workspaces, shortcuts, touchpad, touchscreen and animations. The setup switches all of them on. [gnome-ways/README.md](../gnome-ways/README.md) has the pieces, their settings and their limits, and [SHORTCUTS.md](../gnome-ways/SHORTCUTS.md) every key.
 
 It also turns the touchpad's scrolling around, so that the page follows your fingers as in GNOME. That is one line in `~/.config/hypr/input.lua`; set it to `false` for the other direction, and updates leave it that way.
+
+An update keeps to the pieces that are on. On a machine set up before `layouts` existed, this adds the layout picker on Super+Y:
+
+```bash
+./gnome-ways/gnome-ways apply layouts
+```
 
 To leave a piece out, also for later updates:
 

@@ -36,6 +36,8 @@ Workspace keys walk the workspaces that exist: an empty one in the middle is ski
 | Window above, below | none | Super+Ctrl+Up, Down | unchanged | tiling |  | above |
 | Quarters, for a floating window | none | nothing | Super+Ctrl+Alt+1 to 4: top left, top right, bottom left, bottom right | tiling |  | T35quarters |
 | Half or maximize by dragging | drag to an edge | nothing | Super+drag to the left, right or top edge. Dragging the title bar does not do it: that plugin keeps its clicks | tiling | `drag_to_edge = false` | T41 |
+| Choose how the windows of a workspace are arranged | none | nothing | Super+Y: side by side, rows, or one large window | layouts | `main_share = 0.5` | layouts |
+| Move a border | none | Super+minus, equal; with Shift up and down, with Alt a little, with Ctrl a lot | unchanged, and also on a layout from Super+Y | layouts |  | layouts |
 | Close the window | Alt+F4 | Super+W | Super+W and Alt+F4 | shortcuts |  | T49close |
 | Hide the window | Super+H | Super+M | Super+M and Super+H; the dock or Super+Space brings it back | shortcuts |  | T49hide |
 | Dictation | none (window menu) | Alt+Space | hold Ctrl+D, or Ctrl+Shift+D to start and stop, with the `dictation` part; otherwise Alt+Space |  |  | by hand |

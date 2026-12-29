@@ -1,4 +1,4 @@
-about="GNOME-style shortcuts, tiling, window layouts, app switcher, overview by workspace, touchpad and touchscreen gestures"
+about="GNOME-style shortcuts, tiling, a layout picker, app switcher, overview by workspace, touchpad and touchscreen gestures"
 recommended=yes
 # The tool behind it, with a page of its own: gnome-ways/README.md
 ways=$here/gnome-ways/gnome-ways

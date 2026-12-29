@@ -6,6 +6,7 @@ GNOME's way of working on Omarchy, in pieces you can add and remove one by one. 
 |---|---|
 | `apps` | Super+Space switches apps with icons and window pictures. Alt+Tab, Super+backtick and the overview on Super, workspace by workspace, with search |
 | `tiling` | Halves, maximize and restore; quarters for floating windows; Super+drag to an edge |
+| `layouts` | Super+Y arranges the windows of a workspace side by side, in rows, or with one large window and the others stacked beside it |
 | `workspaces` | One empty workspace waits at the end; keys walk and carry windows |
 | `shortcuts` | Alt+F4 closes, Super+H hides |
 | `touchpad` | Workspaces follow three fingers; three fingers up open the overview, again the app grid |
@@ -38,7 +39,17 @@ Put them in `~/.config/hypr/gnome_ways_user.lua`; updates and removing never tou
 
 All settings and their meaning are in [settings.lua](hypr/gnome_ways/settings.lua). Your `looknfeel.lua` loads later and wins over `animations`.
 
+## Window layouts
+Super+Y shows the three layouts as pictures. Left, Right and Tab move, S, R and F jump to one, and Enter or a click applies it; Escape changes nothing. **Focus** makes the window you were in the large one.
+
+The choice belongs to that workspace and stays until you choose another, also after a new login. Super+L ends it. Windows that open later join in.
+
+Borders, Super+right button and Super+minus and equal resize, and a window dropped with Super+drag stays where you put it. Choosing the same layout again makes the sizes equal. `main_share = 0.5` gives the large window another share of the width; 0.6 is the default.
+
 ## Limits
+- On a workspace with one of the `layouts`, Super+Left and Super+Right change places instead of making halves, Super+J does nothing, and the bar shows its plain tiling mark. Sizes you changed are equal again after a new login.
+- `layouts` needs a numbered workspace. The scratchpad and named workspaces keep their own way.
+- Installing or updating `layouts` restarts Omarchy Shell once. While the screen is locked Omarchy refuses that, and the new card comes with your next login.
 - Dragging a title bar to an edge does nothing, because the title bar plugin keeps those clicks. Super+drag works.
 - Omarchy moves windows from the middle, GNOME from the bottom edge, so animations are close, not equal.
 - With `workspaces`, Super+Home goes to the first workspace and Super+Ctrl+Home restores a saved window width. Omarchy's own message after saving still names Super+Home.

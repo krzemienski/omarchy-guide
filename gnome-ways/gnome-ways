@@ -18,6 +18,7 @@
 #   ~/.local/share/gnome-ways/gnome-ways undo --yes
 set -euo pipefail
 export OMARCHY_PATH="${OMARCHY_PATH:-/usr/share/omarchy}" # unset over SSH and in a text console
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" # unset over some kinds of SSH; hyprctl needs it
 
 pkg=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
 apps="$pkg/gnome-apps" # in the installed copy
@@ -38,7 +39,7 @@ hook_types=(post-update post-boot)
 old_script="-- >>> omarchy-gnome-tiling >>>"
 owed="$state/shell-restart-owed"
 workspace_layouts="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/workspace-layouts"
-layout_sizes="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/gnome-ways-layouts" # unset over some kinds of SSH
+layout_sizes="$XDG_RUNTIME_DIR/gnome-ways-layouts"
 
 dry=0 yes=0 replace=0 force=0
 
