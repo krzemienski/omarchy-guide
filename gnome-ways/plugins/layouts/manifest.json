@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "gnomeways.layouts",
+  "name": "Window Layouts",
+  "version": "1.0.0",
+  "description": "Shows the ways to arrange a workspace's windows, and applies the one you choose",
+  "kinds": ["overlay"],
+  "entryPoints": { "overlay": "Main.qml" }
+}

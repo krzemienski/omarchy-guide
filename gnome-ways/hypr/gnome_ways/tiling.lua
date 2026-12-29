@@ -249,7 +249,10 @@ local function drop()
 
   local width = size_of(monitor)
   local side = point.x <= monitor.x + EDGE and "l" or point.x >= monitor.x + width - EDGE and "r"
-  if side then
+  local layout = not window.floating and window.workspace and window.workspace.tiled_layout or ""
+  if side and layout:find("lua:gnome-ways-", 1, true) == 1 then
+    return -- one of our own layouts: layouts.lua puts the window where it was dropped
+  elseif side then
     -- Super+Down brings back the box from before the drag, not one that hangs over the edge.
     if window.floating then floating_from[window.address] = floating_from[window.address] or from.place end
     M.tile(side)

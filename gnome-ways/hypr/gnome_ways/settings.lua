@@ -11,6 +11,7 @@ return {
   super_tab = "off",      -- "apps" makes Super+Tab the same as Super+Space; "off" keeps Omarchy's next workspace
   window_style = "automatic", -- "floating" lets new windows float, except on workspaces with a layout of their own
   drag_to_edge = true,    -- Super+drag to the left or right edge makes a half, to the top maximizes
+  main_share = 0.6,       -- part of the width the large window takes in the Focus layout, 0.15 to 0.85
   shift_arrows = "auto",  -- Super+Shift+Left/Right moves the window to a "workspace" or a "monitor"; "auto" keeps what omarchy-gnome-tiling.sh was set to
   workspaces = "as needed", -- one empty workspace after the last used one; "ten" lets the keys walk all ten
   ctrl_arrows = "workspaces", -- "text" gives Ctrl+Left/Right back to jumping by word
