@@ -34,6 +34,7 @@ run_part() { # PART, in a shell of its own, so a mistake in one never stops the 
     undo=(); source "$parts_dir/$part.sh"; steps
     for ((n = ${#undo[@]} - 1; n >= 0; n--)); do eval "undo_step ${undo[n]}"; done # what came last goes first
   )
+  (($? != 130)) || { note "Stopped with Ctrl+C."; exit 130; } # also when a step put its own things back first
   if [[ $mode == remove && -f $state/parts ]] && ! P=$part awk -F'\t' '$1 == ENVIRON["P"] && $2 == "FAILED" { f = 1 } END { exit !f }' "$results"; then
     grep -vx "$part" "$state/parts" >"$state/parts.new"; mv "$state/parts.new" "$state/parts"
   fi

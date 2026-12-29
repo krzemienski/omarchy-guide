@@ -254,7 +254,7 @@ end
 -- have no layout of their own.
 local function here()
   local workspace, window = hl.get_active_workspace(), hl.get_active_window()
-  if not workspace or workspace.id < 1 then
+  if not workspace or workspace.id < 1 or hl.get_active_special_workspace() then
     notify("Only numbered workspaces can have a layout.")
     return
   end

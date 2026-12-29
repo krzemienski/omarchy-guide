@@ -17,7 +17,9 @@ current() { [[ -d $installed ]] && diff -rq -x lab -x .git -x .gitignore -x "*.m
 # All pieces in one go: they are checked together, and one reload is enough.
 all_has() { chosen && current; }
 all_do() {
-  "$ways" apply "${pieces[@]}" --yes --replace-own-keys && return
+  local rc=0; "$ways" apply "${pieces[@]}" --yes --replace-own-keys || rc=$?
+  ((rc)) || return 0
+  ((rc < 128)) || exit "$rc" # Ctrl+C: everything is back, and nothing more is wanted
   # A gesture of your own on the same fingers is an error for Hyprland, and must not cost you the other pieces.
   local rest=() p; for p in "${pieces[@]}"; do [[ $p == touchpad ]] || rest+=("$p"); done
   note "Once more, without the touchpad gestures. gnome-ways/README.md names the likely cause."

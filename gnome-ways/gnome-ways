@@ -269,7 +269,7 @@ put_plugin() { # PIECE
     mkdir -p "$plugins"
     cp -r -- "$from" "$plugins/$id"
   fi
-  renew_shell || info "Omarchy Shell could not be restarted now (is the screen locked?). $id is new from your next login, or when you run this again."
+  renew_shell || info "Omarchy Shell could not be restarted now (is the screen locked?). $id is new from your next login, or after: gnome-ways apply $1"
   for _ in {1..20}; do # a new plugin takes the shell a moment to notice
     rescan
     if plugin enable "$id"; then return; fi
@@ -405,10 +405,11 @@ apply() {
   before=$(reload_errors) || before=""
 
   step "Installing"
-  # From here on, any failure or Ctrl+C puts the files back. A second Ctrl+C must not stop that halfway.
-  failed() {
+  # From here on, any failure or Ctrl+C puts the files back. A second Ctrl+C must not stop that halfway, nor must a
+  # message nobody reads any more: Ctrl+C also ends the `tee` that this may be piped into.
+  failed() { # EXIT-CODE
+    trap '' INT TERM HUP PIPE
     trap - EXIT
-    trap '' INT TERM HUP
     set +e
     echo "Failed. Putting everything back; this can take a minute." >&2
     # The keyboard first. The shell is slow, or may not answer at all.
@@ -434,7 +435,7 @@ apply() {
       echo "Not everything could be put back. What was there is in $backup" >&2
     fi
     [[ -e $state/pieces ]] || rm -rf -- "$share"
-    exit 1
+    exit "$1"
   }
   put_plugin_back() { # ID
     if [[ ! -d $backup/plugin-code/$1 ]]; then
@@ -470,7 +471,8 @@ apply() {
       fi
     done
   }
-  trap failed EXIT INT TERM HUP
+  trap 'failed 1' EXIT
+  trap 'failed 130' INT TERM HUP # so a caller can tell a stop from a fault
 
   if [[ $pkg != "$share" ]]; then
     # Swapped in whole, so the console undo command is never missing.
@@ -493,6 +495,12 @@ apply() {
       [[ ! -d $pkg/plugins/$piece ]] || put_plugin "$piece"
     fi
     is_applied "$piece" || echo "$piece" >>"$state/pieces"
+  done
+  # The other pieces that are on get the same version, because they share core.lua and know each other's layouts.
+  for piece in $(applied); do
+    [[ $piece != apps && " ${list[*]} " != *" $piece "* && -f $pkg/hypr/gnome_ways/$piece.lua ]] || continue
+    cp -- "$pkg/hypr/gnome_ways/$piece.lua" "$modules/"
+    [[ ! -d $pkg/plugins/$piece ]] || put_plugin "$piece"
   done
   write_blocks
   local type
