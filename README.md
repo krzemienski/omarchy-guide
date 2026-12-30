@@ -104,7 +104,8 @@ cp setup/private.example.conf ~/.config/omarchy-setup/private.conf
 | Super+Left, Right, Up, Down | left half, right half, maximize, restore |
 | Super+Y | arrange the windows side by side, in rows, or around one large one |
 | Ctrl+Left, Right, or three fingers sideways | next workspace |
-| Super+Shift+Left, Right, or four fingers sideways | take the window along |
+| Super+Ctrl+Left, Right, or four fingers sideways | take the window along to the next workspace |
+| Super+Shift+Left, Right | move the window to the other monitor |
 | Hold Ctrl+D | dictate |
 | Super+Alt+Shift+Space | Omarchy's own menu, which was on Super+Space |
 

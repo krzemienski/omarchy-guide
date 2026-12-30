@@ -34,7 +34,7 @@ Both key tools are open source. If you would rather not allow them, the rest wor
 | Tap Cmd | Mission Control, every window of the Space | tap Super | Karabiner-Elements |
 | Cmd+Left, Right | tile the window to the left or right half | Super+Left, Right | Karabiner-Elements |
 | Cmd+Up, Down | maximize, restore; in Finder they keep their meaning | Super+Up, Down | Karabiner-Elements |
-| Cmd+Shift+Left, Right | take the window to the next Space | Super+Shift+Left, Right | Karabiner-Elements and WhichSpace |
+| Cmd+Shift+Left, Right | take the window to the next Space | Super+Ctrl+Left, Right | Karabiner-Elements and WhichSpace |
 | Cmd+PageUp, PageDown or Ctrl+Option+Left, Right | previous, next Space | Super+PageUp, PageDown; Ctrl+Alt+Left, Right | Karabiner-Elements |
 | Cmd+Home | go to the first Space | Super+Home | Karabiner-Elements and WhichSpace |
 | Option+F4 | close the window | Alt+F4 | Karabiner-Elements |

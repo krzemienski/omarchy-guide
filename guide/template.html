@@ -316,7 +316,7 @@ const acts = [
   }],
   ["Ctrl + →", "next workspace", () => { if (at === spaces.length - 1) return say("This is the last workspace.", "One empty workspace always waits at the end."); at++; say(`Workspace ${at + 1}.`, spaces[at].length ? "" : "An empty one always waits at the end."); }],
   ["Ctrl + ←", "previous workspace", () => { if (!at) return say("This is the first workspace."); at--; say(`Workspace ${at + 1}.`); }],
-  ["Super + Shift + →", "take the window along", () => { const w = top(); if (!w) return empty(); if (at === spaces.length - 1) return say("This is the last workspace."); spaces[at] = spaces[at].filter(o => o !== w); at++; w.at = "tile"; spaces[at].push(w); say(`${w.app} came along to workspace ${at + 1}.`); }],
+  ["Super + Ctrl + →", "take the window along", () => { const w = top(); if (!w) return empty(); if (at === spaces.length - 1) return say("This is the last workspace."); spaces[at] = spaces[at].filter(o => o !== w); at++; w.at = "tile"; spaces[at].push(w); say(`${w.app} came along to workspace ${at + 1}.`); }],
   ["Super", "overview", () => { over = !over; say(over ? "The overview." : "Back to the windows.", over ? "Pick a workspace on the strip, or a window. Super again closes it." : ""); }, true],
   ["Alt + F4", "close", () => { const w = top(); if (!w) return empty(); spaces[at] = spaces[at].filter(o => o !== w); recent = recent.filter(o => o !== w); say(`${w.app} is closed.`, "“Start again” reopens everything."); }],
   ["Start again", "all windows back", () => { fresh(); say("Four windows on two workspaces.", "Press a key below."); }],
