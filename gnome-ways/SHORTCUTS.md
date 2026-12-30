@@ -29,7 +29,8 @@ Workspace keys walk the workspaces that exist: an empty one in the middle is ski
 | First, last workspace | Super+Home, End | Super+Home: restore window width | Super+Home, End | workspaces |  | T48walk |
 | Restore window width | none | Super+Home | Super+Ctrl+Home. Omarchy's message after saving still names Super+Home | workspaces |  | width |
 | Save window width | none | Super+Alt+Home | unchanged |  |  | width |
-| Carry the window to a workspace | Super+Shift+PageUp, PageDown, Home, End | no Home and End | Super+Shift+PageUp, PageDown, Home, End, Left, Right; Super+Ctrl+Left, Right | workspaces | `shift_arrows = "monitor"` | T48carry |
+| Carry the window to a workspace | Super+Shift+PageUp, PageDown, Home, End | no Home and End | Super+Shift+PageUp, PageDown, Home, End; Super+Ctrl+Left, Right | workspaces |  | T48carry |
+| Carry the window to the monitor on that side | Super+Shift+Left, Right | to the next workspace | Super+Shift+Left, Right | workspaces | `shift_arrows = "workspace"` | monitor |
 | Workspace n | dock app n | Super+1 to 0 | unchanged |  |  | T48number |
 | Left half, right half | Super+Left, Right | same | unchanged | tiling |  | T35 |
 | Maximize, restore | Super+Up, Down | same | unchanged | tiling |  | T35 |

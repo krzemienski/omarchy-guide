@@ -140,7 +140,7 @@ local function shift_arrows()
   local file = io.open((os.getenv("HOME") or "") .. "/.config/hypr/gnome_tiling.lua")
   local text = file and file:read(600) or ""
   if file then file:close() end
-  return text:match('SHIFT_ARROWS = "(%a+)"') or "workspace"
+  return text:match('SHIFT_ARROWS = "(%a+)"') or "monitor"
 end
 
 if shift_arrows() == "monitor" then
