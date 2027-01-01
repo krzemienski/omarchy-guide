@@ -170,7 +170,7 @@ user_files() {
 normal_keys() {
   awk '
   BEGIN {
-    n = split("ESCAPE 9 1 10 2 11 3 12 4 13 5 14 6 15 7 16 8 17 9 18 0 19 BACKSPACE 22 TAB 23 RETURN 36 GRAVE 49 SPACE 65 " \
+    n = split("ESCAPE 9 1 10 2 11 3 12 4 13 5 14 6 15 7 16 8 17 9 18 0 19 MINUS 20 EQUAL 21 BACKSPACE 22 TAB 23 RETURN 36 GRAVE 49 SPACE 65 " \
       "HOME 110 UP 111 PAGE_UP 112 LEFT 113 RIGHT 114 END 115 DOWN 116 PAGE_DOWN 117 DELETE 119", pair, " ")
     for (i = 1; i < n; i += 2) code[pair[i]] = "CODE:" pair[i + 1]
   }
@@ -371,6 +371,7 @@ plan() { # PIECES...
   for piece in "$@"; do
     if is_applied "$piece"; then info "update $piece"; else info "add $piece"; fi
     keys_of "$piece" | sed 's/^/      /'
+    [[ ! -d $pkg/plugins/$piece ]] || info "    and a plugin for Omarchy's shell; the bar restarts when it is new or has changed"
   done
   info "Files: bindings.lua and hyprland.lua (one marked block each), $modules, $share, $state"
   covered=$(covered_binds "$@")

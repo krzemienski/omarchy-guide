@@ -29,6 +29,8 @@ For people and coding agents who want to change something here. What each part d
 
 **The overview shows workspaces**, as GNOME's does: one at a time, with all of them on a strip. A flat page of every window was built first and dropped, because it hid where a window lives.
 
+**A rollback gives the keyboard back first.** Restarting the shell can take a minute and may fail while the screen is locked, so it comes last, and a second Ctrl+C does not stop it halfway.
+
 **What does not load is taken back.** After a change Hyprland's own errors decide. Someone with a broken keyboard setup may have no way to repair it.
 
 **An installer touches only what it can prove is its own**, by a recorded checksum. Anything else is saved first or left alone, and if it cannot be saved the step fails.
@@ -49,6 +51,8 @@ For people and coding agents who want to change something here. What each part d
 
 - Hyprland clears its configuration errors within a tenth of a second of a reload. Read them in the same request: `hyprctl --batch 'reload ; configerrors'`. Two separate calls make a broken configuration look clean.
 - Unbinding a key in Hyprland removes it from every submap. Keys inside a submap are therefore set last.
+- Hyprland tells a layout written in Lua that a window is being resized, but not how far. The layouts piece therefore follows the pointer itself, and Omarchy's resize keys go through it.
+- `hyprctl workspaces` can name the wrong Lua layout, because Hyprland looks it up by type and all of them share one. In Lua, `workspace.tiled_layout` asks the layout itself, but it can keep the name of an earlier one, so the saved file says which is on.
 - The Omarchy shell keeps a plugin's code in memory. After an update the new files do nothing until `omarchy restart shell`.
 - Asking for the picture of a window without a height, or of many windows while they still move, can end the whole shell. The overview waits until they are still.
 - Plugins run inside that one shell without a sandbox. Titles, app ids, file names and command output are other people's text: show them as `Text.PlainText`, never put them into a shell command, and never load an app id as an image address.
